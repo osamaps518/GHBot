@@ -1,9 +1,5 @@
 """Diary entries stored for a trainee.
 
-It uses `foods` to check that a logged food is visible to the trainee and to get
-the changed foods for a pull, passing its query of the trainee's used food IDs.
-It doesn't use `targets`.
-
 For other modules:
     FoodLogEntry: the persisted diary row.
 

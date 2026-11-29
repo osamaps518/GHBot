@@ -125,10 +125,6 @@ async def load(folder: Path = DEFAULT_FOLDER) -> None:
     already loaded is found by its source and source ID and updated when a
     value differs, so rerunning the same files changes nothing. Rows removed
     from a CSV stay in the table.
-
-    Each file is written in its own transaction. A new row's `updated_at` is
-    the transaction's start and a changed row's the time of the write
-    (decision 31).
     """
     rows = read_rows(folder)
     if not rows:

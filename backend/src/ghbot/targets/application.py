@@ -59,12 +59,8 @@ def calorie_minimum(sex: Sex) -> int:
 def adjusted_custom(profile: ProfileSnapshot, custom: CustomTargets) -> dict[str, int]:
     """Raise an older custom target to the current minimum and fill its macros.
 
-    Calories at or above the minimum come back as they are. Otherwise calories
-    become the minimum, protein rises to at least 1.6 g/kg and fat to at least
-    20% of the calories. Carbs then fall, no lower than zero, while the macros
-    give more than the calories. What is left goes, in order, to carbs up to 65%
-    of the calories, protein up to 2.2 g/kg and fat up to 35%. Protein uses the
-    weight `_protein_weight` gives (decision 37).
+    Calories at or above the minimum come back as they are; otherwise they become
+    the minimum and the macros are refit (decision 37).
     """
     minimum = calorie_minimum(profile.sex)
     if custom.calories >= minimum:
@@ -106,7 +102,7 @@ async def save_custom(
     values: dict[str, int],
     today: date,
 ) -> CustomTargets:
-    """Save values and their history row in one transaction.
+    """Save values and their history row.
 
     Raises BelowMinimum under the profile's minimum, and MacrosMismatch when the
     macro energy is 100 kcal or more from the calories.
@@ -135,8 +131,7 @@ async def reset_custom(
 ) -> None:
     """Remove an existing custom row and record its former values once.
 
-    The removal and its history row are one transaction. Without a custom row,
-    nothing changes.
+    Without a custom row, nothing changes.
     """
     previous = (
         await session.scalars(

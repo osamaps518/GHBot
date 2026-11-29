@@ -26,9 +26,10 @@ async def pull_changes(
 ) -> tuple[datetime, list[FoodLogEntry], list[dict[str, object]]]:
     """Return the next marker and this trainee's changed entries and their foods.
 
-    The marker is taken before the read, so it overlaps it (decision 31). Rows
-    count as changed when their `updated_at` is at or after `since`; without
-    `since`, all of them do. Deleted entries come too.
+    The next marker overlaps this read, so a following pull may return some
+    rows again (decision 31). Rows count as changed when their `updated_at` is
+    at or after `since`; without `since`, all of them do. Deleted entries come
+    too.
     """
     marker = await _pull_marker(session)
     entries = await _pull_entries(session, user_id, since)
@@ -39,10 +40,7 @@ async def pull_changes(
 
 
 async def _pull_marker(session: AsyncSession) -> datetime:
-    """Return the database's time minus 30 seconds (decision 31).
-
-    `clock_timestamp()` gives the time now, not the transaction's start.
-    """
+    """Return the database's time minus 30 seconds (decision 31)."""
     marker = await session.scalar(
         select(func.clock_timestamp() - text("interval '30 seconds'"))
     )
@@ -54,10 +52,7 @@ async def _pull_marker(session: AsyncSession) -> datetime:
 async def _pull_entries(
     session: AsyncSession, user_id: UUID, since: datetime | None
 ) -> list[FoodLogEntry]:
-    """Return this trainee's changed rows, including tombstones.
-
-    They are ordered by update time, then ID.
-    """
+    """Return this trainee's changed rows, including tombstones."""
     statement = select(FoodLogEntry).where(FoodLogEntry.user_id == user_id)
     if since is not None:
         statement = statement.where(FoodLogEntry.updated_at >= since)

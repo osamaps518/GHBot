@@ -22,7 +22,7 @@ async def changed_foods(
 
     These are the foods it uses that changed since the marker, and the foods
     in `pulled`, those of the entries the pull returns, changed or not
-    (decision 31). They are ordered by ID.
+    (decision 31).
     """
     statement = _sent_foods(user_id).where(Food.id.in_(used)).order_by(Food.id)
     if since is not None:
@@ -60,9 +60,9 @@ async def search_foods(
 ) -> list[dict[str, object]]:
     """Search visible foods using the same SQL cleaning as stored names.
 
-    A food's `search` text is its cleaned names joined with " | ", so a name
-    that begins with the query starts the text or follows " | ". Cleaning
-    leaves pipes unchanged.
+    Return at most 20 foods whose names contain the cleaned query or are
+    similar enough to it: the trainee's own foods first, then names that start
+    with the query, then the most similar. An empty cleaned query returns none.
     """
     cleaned = await session.scalar(select(func.food_search_clean(query)))
     if not cleaned:
