@@ -16,6 +16,10 @@ async def get_current_user(
     session: SessionDependency,
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer)],
 ) -> SignedInUser:
+    """Return the user the bearer token names, or answer 401.
+
+    The user is created on first use.
+    """
     provider: AuthProvider = request.app.state.auth_provider
     try:
         subject = provider.verify_token(credentials.credentials)

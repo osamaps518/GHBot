@@ -24,7 +24,13 @@ logger = logging.getLogger(__name__)
 async def pull_changes(
     session: AsyncSession, user_id: UUID, since: datetime | None
 ) -> tuple[datetime, list[FoodLogEntry], list[dict[str, object]]]:
-    """Take the overlapping marker before reading entries and their used foods."""
+    """Return the next marker and this trainee's changed entries and their foods.
+
+    The next marker overlaps this read, so a following pull may return some
+    rows again (decision 31). Rows count as changed when their `updated_at` is
+    at or after `since`; without `since`, all of them do. Deleted entries come
+    too.
+    """
     marker = await _pull_marker(session)
     entries = await _pull_entries(session, user_id, since)
     used = select(FoodLogEntry.food_id).where(FoodLogEntry.user_id == user_id)
@@ -34,7 +40,7 @@ async def pull_changes(
 
 
 async def _pull_marker(session: AsyncSession) -> datetime:
-    """Reserve an overlapping database-time marker before reading changes."""
+    """Return the database's time minus 30 seconds (decision 31)."""
     marker = await session.scalar(
         select(func.clock_timestamp() - text("interval '30 seconds'"))
     )
