@@ -16,8 +16,7 @@ class FoodLogApi {
 
   /// Sends [entry] as it is now, and stores the server's answer in
   /// [database]. Throws an `ApiFailure` when the call should be tried again:
-  /// any failure but a refusal, such as no connection, a 5xx, a 401 after
-  /// the session's own retry, or an unexpected answer.
+  /// any failure but a refusal.
   ///
   /// A deleted entry is sent as a `DELETE`, even one never sent (decision
   /// 31). Once the server confirms, the row leaves the phone.
@@ -68,15 +67,12 @@ class FoodLogApi {
   /// user other than [userId] signed in while it read the marker, and stores
   /// nothing when one signed in during the call.
   ///
-  /// The marker goes back as the server sent it, in a query built with
-  /// `Uri`: a raw `+` would arrive as a space. With no marker stored, the
-  /// pull asks for everything.
+  /// With no marker stored, the pull asks for everything.
   ///
-  /// Foods are stored first, replacing the phone's copies. A pulled entry
-  /// replaces the phone's copy, marked sent, unless that has a change the
-  /// server hasn't confirmed, refused or not: the trainee's edits and deletes
-  /// wait for the next send. A pulled deleted entry leaves the phone even
-  /// then. A copy the phone has at the same revision isn't written again
+  /// Pulled foods replace the phone's copies. A pulled entry replaces the
+  /// phone's copy, marked sent, unless that has a change the server hasn't
+  /// confirmed, refused or not: the trainee's edits and deletes wait for the
+  /// next send. A pulled deleted entry leaves the phone even then
   /// (decision 31).
   Future<void> pull(AppDatabase database, String userId) async {
     final marker =

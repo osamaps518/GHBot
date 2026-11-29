@@ -49,9 +49,8 @@ class AppDatabase extends _$AppDatabase {
   /// what sending entries needs (decision 31); entries logged before it are
   /// unsent. Version 4 adds custom targets (decision 37); targets stored
   /// before it are recommended ones, so they are their own recommended
-  /// values. SQLite can't add a column without a default, so the step copies
-  /// the table with the new columns filled in. Version 5 adds the pull marker
-  /// (decision 31); with none stored, the first pull brings everything.
+  /// values. Version 5 adds the pull marker (decision 31); with none stored,
+  /// the first pull brings everything.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: stepByStep(
@@ -162,10 +161,6 @@ class AppDatabase extends _$AppDatabase {
 
   /// The phone's foods whose Arabic or English name contains [query],
   /// ignoring case. This is the search without a connection (decision 20).
-  ///
-  /// The names are compared in Dart: SQLite's `LIKE` ignores case only for
-  /// A to Z, so "CRÉME" wouldn't find "Créme". The phone keeps only the foods
-  /// the trainee has logged, so reading them all is cheap.
   Future<List<Food>> searchStoredFoods(String query) async {
     final typed = query.toLowerCase();
     bool matches(String? name) =>
@@ -338,10 +333,8 @@ class AppDatabase extends _$AppDatabase {
   /// and calories (in tenths) it was last logged with. Deleted entries
   /// don't count.
   ///
-  /// `logged_at` is stored in whole seconds, so two entries can share it.
-  /// Like the diary, entries are ordered by `logged_at` and then by ID, which
-  /// is a UUIDv7 and grows with time. `ROW_NUMBER()` numbers each food's
-  /// entries newest first, and row 1 is the latest one.
+  /// Like the diary, entries logged in the same second are ordered by ID,
+  /// which grows with time.
   Stream<List<({Food food, int grams, int calories})>> watchRecentFoods() =>
       customSelect(
         'SELECT foods.*, latest.grams, latest.calories '
