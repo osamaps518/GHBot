@@ -128,8 +128,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   }
 
   /// Opens the form, starting with the text typed now as the name, and
-  /// chooses the food it saved. The text is read on the tap: the results on
-  /// screen may be from an earlier text while a new search waits.
+  /// chooses the food it saved.
   Future<void> _addOwnFood() async {
     final name = _text.text.trim();
     final food = await Navigator.push<Food>(

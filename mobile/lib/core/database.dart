@@ -62,9 +62,8 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 6;
 
-  /// Sends once each time [addOwnFood] saves a food, so the sync runner can
-  /// send it soon. Storing a food the server sent doesn't: pulls store foods
-  /// on every run (decision 31).
+  /// Sends once each time [addOwnFood] saves a food. Storing a food the
+  /// server sent doesn't (decision 31).
   Stream<void> get ownFoodSaved => _ownFoodSaved.stream;
   final _ownFoodSaved = StreamController<void>.broadcast();
 
@@ -204,8 +203,7 @@ class AppDatabase extends _$AppDatabase {
   /// Adds the trainee's own food on the phone and returns it, at revision
   /// 1 and waiting to be sent (decision 31). Its ID is a UUIDv7, made here.
   /// A name not given is null. Throws an [ArgumentError] and saves nothing
-  /// when the server would refuse it (decision 38). Once saved, it sends on
-  /// [ownFoodSaved].
+  /// when the server would refuse it (decision 38).
   Future<Food> addOwnFood({
     required String? nameAr,
     required String? nameEn,
@@ -235,7 +233,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// The own foods with a change the server hasn't confirmed and will be
-  /// sent, in the order they were made: their IDs are UUIDv7s.
+  /// sent, in the order they were made.
   Future<List<Food>> unsentOwnFoods() =>
       (select(foodTable)
             ..where(

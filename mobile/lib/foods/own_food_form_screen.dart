@@ -94,7 +94,6 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
 
   void _changed() => setState(() {});
 
-  /// Save sits below the scrolling part, so the keyboard doesn't cover it.
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;

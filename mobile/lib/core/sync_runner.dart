@@ -54,9 +54,9 @@ class SyncRunner {
 
   /// Runs now, then whenever the app returns to the foreground, and 2 s
   /// after the last local change to the diary, its own writes included, or
-  /// after an own food is saved on the phone, until [close]. Other writes to
-  /// foods don't count: pulls store foods on every run (decision 31). There
-  /// is no background job: the app runs it only while open.
+  /// after an own food is saved on the phone, until [close]. Storing foods
+  /// the server sent doesn't count (decision 31). There is no background job:
+  /// the app runs it only while open.
   void start() {
     _localChanges = _database
         .tableUpdates(TableUpdateQuery.onTable(_database.foodLogEntryTable))

@@ -86,9 +86,8 @@ bool ownFoodNameFits(String? name) =>
 bool ownFoodBarcodeFits(String? barcode) =>
     barcode == null || RegExp(r'^[0-9]{8,14}$').hasMatch(barcode);
 
-/// Empty, or only characters that are spaces to Dart or to the server's
-/// Python (`str.isspace`), so the phone never takes a name the server
-/// calls blank.
+/// Empty, or only characters that are spaces to Dart or to the server, so
+/// the phone never takes a name the server calls blank (decision 38).
 final _blank = RegExp(r'^[\s\x1c-\x1f\x85]*$');
 
 /// A food kept on the phone or found by search: a catalog food, or one of
