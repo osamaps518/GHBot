@@ -32,10 +32,13 @@ class FoodOfAnotherUser(Exception):
 async def put_own_food(
     session: AsyncSession, user_id: UUID, food_id: UUID, values: dict[str, object]
 ) -> tuple[dict[str, object], bool]:
-    """Create an owned food or replace it at a higher revision (decision 31).
+    """Create the caller's own food or replace it at a higher revision.
 
-    Return the stored food and whether this call created it. A conflicting ID
-    outside the caller's ownership raises FoodOfAnotherUser.
+    The food is stored with `source` "trainee", and its `updated_at` is the
+    time of the write, so a later pull picks it up (decision 31). At a lower
+    or equal revision nothing changes. Return the stored food and whether this
+    call created it. An ID that is a catalog food or another trainee's raises
+    FoodOfAnotherUser.
     """
     statement = insert(Food).values(
         id=food_id,

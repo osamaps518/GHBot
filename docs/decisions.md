@@ -685,7 +685,7 @@ A food stored with protein 2.75 and fat 0.15 is sent by the API as 2.8 and 0.2.
 
 ## 31. Sync calls
 
-**Status:** Accepted, 2026-11-22 (#60). Amended 2026-11-24 (#62): pulling, server side. Amended 2026-11-25 (#61): sending, phone side. Amended 2026-11-28 (#62): pulling, phone side, answers at the same revision, and backup. Amended 2026-11-28 (#65): own foods, server side. Amended 2026-11-28 (#65): own foods, phone side.
+**Status:** Accepted, 2026-11-22 (#60). Amended 2026-11-24 (#62): pulling, server side. Amended 2026-11-25 (#61): sending, phone side. Amended 2026-11-28 (#62): pulling, phone side, answers at the same revision, and backup. Amended 2026-11-28 (#65): own foods.
 
 The phone makes each diary row's ID, so repeating a call is harmless. A higher
 revision replaces an active row; a lower or equal one leaves it unchanged.
@@ -695,17 +695,13 @@ otherwise it could mark an ignored entry as sent.
 
 The server checks totals against the entry's own per-100 g values (decision 21).
 
-**Own foods (#65, server).** `PUT /me/foods/{id}` uses the same revision rule:
-a higher revision replaces an owned row; a lower or equal revision returns the
-stored row. The server sets `owner_id` from the token and `source` to `trainee`.
-An insert with a conflicting catalog or another trainee's ID returns 409. The
-ownership and revision checks are in the `INSERT … ON CONFLICT DO UPDATE`
-statement, so a concurrent writer cannot pass a separate read and overwrite
-someone else's row. A successful write takes `clock_timestamp()` as its
-`updated_at`, so it can be picked up by a later pull. Pulls include the caller's
-changed own foods even if no diary entry uses them, so a reinstall recovers
-foods created but never logged. Food answers carry `own`, `revision` and
-`barcode` for the phone's local copy.
+**Own foods (#65, server).** An own food follows the entry's revision rule.
+Ownership and revision are checked in the same statement that writes the row,
+so a concurrent writer cannot pass a separate read and overwrite someone else's
+row. The write time is taken when the row is written, not when the transaction
+starts, so a later pull picks it up. Pulls include the caller's changed own
+foods even if no diary entry uses them, so a reinstall recovers foods created
+but never logged.
 
 **Pulling (#62, server).** A pull returns the caller's diary rows changed since
 a marker, deleted ones too, and the changed foods they use; without a marker,
@@ -730,11 +726,11 @@ foods by primary key, and `foods` has no index on `owner_id`, so each pull with
 a marker scans the whole table; the cost grows with every trainee's own foods,
 not the caller's. Measured on 2026-11-28 in a local database with 20,000
 catalog foods, 40,000 own foods (2,000 trainees × 20) and 3,000 entries for one
-trainee: 1.4 ms before #65 (a primary-key lookup), 8.1 ms after (a scan of
-60,020 rows). A partial index on `owner_id` with a `UNION` brought it only to
-3–5.6 ms, since the catalog rows are still read. Today the catalog is 240 rows
-with few trainees, under a millisecond, so the query stays as it is. Revisit at
-about 100,000 food rows, or when a pull takes over ~20 ms.
+trainee: 1.4 ms before #65, 8.1 ms after. A partial index on `owner_id` with a
+`UNION` brought it only to 3–5.6 ms, since the catalog rows are still read.
+Today the catalog is 240 rows with few trainees, under a millisecond, so the
+query stays as it is. Revisit at about 100,000 food rows, or when a pull takes
+over ~20 ms.
 
 The seed loader commits each CSV file in its own transaction, and a changed row
 takes the time of the write. Each file's transaction is far shorter than the
@@ -784,10 +780,9 @@ phone asks for everything: that is how a reinstall gets the diary back.
   every pull, and writing them would start another run, then another pull,
   until they left the margin.
 
-**Own foods (#65, phone).** An own food is made on the phone, with its ID, and
-sent like an entry: a revision, the last revision confirmed, a refusal mark,
-the server's answer taken at the revision sent. Catalog foods are at revision
-0 and never count as unsent.
+**Own foods (#65, phone).** An own food is sent like an entry, with the same
+revision and refusal rules. Catalog foods are at revision 0 and never count as
+unsent.
 
 - **Foods first:** each run sends the unsent own foods before the entries, so an
   entry logged with a new food goes in the same run. An entry whose food has a
@@ -797,13 +792,11 @@ the server's answer taken at the revision sent. Catalog foods are at revision
   a delete doesn't need the food.
 - **Search and pulls:** storing a food the server sent never overwrites an own
   food with such a change, as for entries above.
-- **When it runs:** saving an own food on the phone starts a run 2 s later,
-  as a diary write does, so a food saved without an entry is backed up and
-  findable online at once. Other writes to foods don't: every pull writes
-  the foods it brings, and a catalog food's revision stays 0 when it is
-  fixed, so repeated foods can't be skipped as entries are, and a run would
-  follow every pull. So the database announces only its own saves of own
-  foods, not every write to the table.
+- **When it runs:** saving an own food starts a run 2 s later, as a diary write
+  does, so a food saved without an entry is backed up and findable online at
+  once. Other writes to foods don't: every pull writes the foods it brings, and
+  a catalog food's revision stays 0 when it is fixed, so repeated foods can't
+  be skipped as entries are, and a run would follow every pull.
 
 **Backup.** `user_data/` stays out of Android backup and device transfer
 (decision 25). Pulling adds a reason: it puts a trainee's entries on every
@@ -951,22 +944,19 @@ has no copy of the minimum: the server's refusal carries it.
 
 **Status:** Accepted, 2026-11-28 (#65).
 
-An own food needs at least one Arabic or English name. Each name given has 1 to
-80 characters (counted as Unicode code points), is not only spaces and contains
-no NUL. Its per-100 g calories are 0–900 and its protein, carbs and fat 0–100 g
-each, all with at most one decimal place. Their sum is at most 100 g. A
-barcode, when given, has 8 to 14 digits. The server and phone apply the same
-checks so an offline save can get quick feedback and a later send receives the
-same decision.
+An own food needs at least one Arabic or English name, and each name given has
+1 to 80 characters. Its per-100 g calories are 0–900 and its protein, carbs and
+fat 0–100 g each, with their sum at most 100 g. A barcode, when given, has 8 to
+14 digits. The server and phone apply the same checks so an offline save can
+get quick feedback and a later send receives the same decision.
 
 Calories are not checked against the macros: food labels round their values,
 and fiber and alcohol can add calories the three macros do not show. The ranges
 are the ones a diary entry accepts for its per-100 g values, so every own food
 the server accepts can be logged.
 
-The phone counts a name's characters in code points too, so 80 emoji fit on
-both sides; Dart's `String.length` counts UTF-16 units and would make them 160.
-The form trims names and sends an empty one as none, since the server keeps
-names as sent and refuses an empty one. Where Dart and Python disagree on what a space is, the phone
-takes the wider set: a refusal it shows at once is better than one from the
-server, which leaves the food and its entries waiting.
+Both sides count a name's characters as Unicode code points, so 80 emoji fit on
+both. The server keeps names as sent and refuses an empty one, so the phone
+sends an empty name as none. Where Dart and Python disagree on what a space is,
+the phone takes the wider set: a refusal it shows at once is better than one
+from the server, which leaves the food and its entries waiting.
