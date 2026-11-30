@@ -135,7 +135,7 @@ ButtonStyle deleteButtonStyle(ThemeData theme) =>
 /// - Text buttons (Add food, Targets, Cancel) take the text color, not the
 ///   orange, in dark mode too.
 /// - List tiles (foods, diary entries and the move sheet's days) line up
-///   with their cards' 18 px padding. The chosen one (the entry's day in
+///   with their cards' padding. The chosen one (the entry's day in
 ///   the move sheet) sits on the track color, in the text color.
 /// - Segmented buttons are the gender and goal pickers: a pill-shaped track,
 ///   the chosen option filled.
@@ -151,7 +151,7 @@ ButtonStyle deleteButtonStyle(ThemeData theme) =>
 /// - Bottom sheets (naming an extra meal) sit on the card color, with a
 ///   drag handle. Dialogs (deleting an entry) sit on the card color too,
 ///   with the title at 20 px like app bars and the body muted. So does the
-///   date picker, which otherwise takes a tint from the seed color.
+///   date picker.
 /// - The snackbar is the "no connection" message. Its colors already come
 ///   from the inverse roles in the color scheme.
 ThemeData _theme(ColorScheme colors, TargetsColors targets) {

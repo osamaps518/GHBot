@@ -91,8 +91,7 @@ class _GhbotAppState extends State<GhbotApp> {
   final _navigator = GlobalKey<NavigatorState>();
 
   /// Flutter's own dates, such as the date picker's, take Western digits in
-  /// Arabic too, like the rest of the app. Set before the first build, which
-  /// loads them.
+  /// Arabic too, like the rest of the app.
   @override
   void initState() {
     super.initState();

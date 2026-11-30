@@ -28,9 +28,6 @@ Future<String?> showDiaryDayPicker(
 /// before it, none before [firstDay], with [day], the entry's, marked; or
 /// another date from the date picker. Returns the day chosen, or null when
 /// the trainee cancels. All days are `YYYY-MM-DD`.
-///
-/// `isScrollControlled` lets the sheet be taller than half the screen,
-/// which the seven days need.
 Future<String?> showMoveDaySheet(
   BuildContext context, {
   required String day,

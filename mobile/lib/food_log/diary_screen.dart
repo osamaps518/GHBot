@@ -180,9 +180,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     ]);
   }
 
-  /// Until a day's entries load, the day shows as empty. The builder keeps
-  /// the last stream's entries while it waits for a new one, and they belong
-  /// to the day shown before.
+  /// Until a day's entries load, the day shows as empty.
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;

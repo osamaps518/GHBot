@@ -128,8 +128,6 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
   }
 
   /// Save stays off until the grams or the day differ from the entry's.
-  /// Like the amount step, Save sits below the scrolling part, so the
-  /// keyboard doesn't cover it.
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
