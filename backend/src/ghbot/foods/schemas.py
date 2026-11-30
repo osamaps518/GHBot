@@ -37,7 +37,7 @@ class OwnFoodBody(BaseModel):
 
     @model_validator(mode="after")
     def check_food(self) -> Self:
-        """Require a name, no blank names and macros within 100 g (decision 38)."""
+        """Require a name, no blank names and at most 100 g of macros in all (decision 38)."""
         names = [name for name in (self.name_ar, self.name_en) if name is not None]
         if not names:
             raise ValueError("At least one name is required")

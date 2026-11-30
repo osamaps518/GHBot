@@ -945,9 +945,9 @@ has no copy of the minimum: the server's refusal carries it.
 **Status:** Accepted, 2026-11-28 (#65).
 
 An own food needs at least one Arabic or English name, and each name given has
-1 to 80 characters. Its per-100 g calories are 0–900 and its protein, carbs and
-fat 0–100 g each, with their sum at most 100 g. A barcode, when given, has 8 to
-14 digits. The server and phone apply the same checks so an offline save can
+1 to 80 characters and is not only spaces. Its per-100 g calories are 0–900 and
+its protein, carbs and fat 0–100 g each, all with at most one decimal place,
+and the three sum to at most 100 g. A barcode, when given, has 8 to 14 digits. The server and phone apply the same checks so an offline save can
 get quick feedback and a later send receives the same decision.
 
 Calories are not checked against the macros: food labels round their values,
