@@ -387,6 +387,8 @@ def test_delete_before_put_records_tombstone(client, auth_headers, food):
         ("ml", 250, 1.031, 257.8),
         ("piece", 1.25, 123, 153.8),
         ("ml", 5500, 0.879, 4834.5),
+        ("ml", 5000000, 0.001, 5000.0),
+        ("piece", 0.01, 500000, 5000.0),
     ],
 )
 def test_entry_round_trips_with_its_unit(
