@@ -94,6 +94,17 @@ class EntryAmount {
   EntryAmount.unit(String this.unit, int this.count, int this.unitGrams)
     : grams = gramsOf(count, unitGrams);
 
+  /// The amount stored in the columns of an entry: [unit], [count] and
+  /// [unitGrams] are all set or all null.
+  factory EntryAmount.stored({
+    required int grams,
+    required String? unit,
+    required int? count,
+    required int? unitGrams,
+  }) => unit == null
+      ? EntryAmount.grams(grams)
+      : EntryAmount.unit(unit, count!, unitGrams!);
+
   /// A code from [unitCodes], [mlUnit], or null for grams.
   final String? unit;
 
@@ -276,6 +287,14 @@ class FoodLogEntry {
   /// The server refused this row; it waits for the trainee to change or
   /// delete it.
   final bool refused;
+
+  /// What was logged: [grams], or a count of [unit].
+  EntryAmount get amount => EntryAmount.stored(
+    grams: grams,
+    unit: unit,
+    count: unitCount,
+    unitGrams: unitGrams,
+  );
 
   /// The phone has a change the server hasn't confirmed yet and will send.
   bool get unsent => revision > sentRevision && !refused;

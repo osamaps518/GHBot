@@ -501,17 +501,36 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// The 20 foods logged most recently, newest first, each with the grams
+  /// The amount [foodId] was last logged with: that of its newest entry
+  /// that isn't deleted, ordered as [watchRecentFoods] does. Null when it
+  /// has none.
+  Future<EntryAmount?> lastAmount(String foodId) async {
+    final entry =
+        await (select(foodLogEntryTable)
+              ..where((row) => row.foodId.equals(foodId) & row.deleted.not())
+              ..orderBy([
+                (row) => OrderingTerm.desc(row.loggedAt),
+                (row) => OrderingTerm.desc(row.id),
+              ])
+              ..limit(1))
+            .getSingleOrNull();
+    return entry?.amount;
+  }
+
+  /// The 20 foods logged most recently, newest first, each with the amount
   /// and calories (in tenths) it was last logged with. Deleted entries
   /// don't count.
   ///
   /// Like the diary, entries logged in the same second are ordered by ID,
   /// which grows with time.
-  Stream<List<({Food food, int grams, int calories})>> watchRecentFoods() =>
+  Stream<List<({Food food, EntryAmount amount, int calories})>>
+  watchRecentFoods() =>
       customSelect(
-        'SELECT foods.*, latest.grams, latest.calories '
+        'SELECT foods.*, latest.grams, latest.unit, latest.unit_count, '
+        'latest.unit_grams, latest.calories '
         'FROM ('
-        'SELECT food_id, id, grams, calories, logged_at, '
+        'SELECT food_id, id, grams, unit, unit_count, unit_grams, calories, '
+        'logged_at, '
         'ROW_NUMBER() OVER ('
         'PARTITION BY food_id ORDER BY logged_at DESC, id DESC'
         ') AS newest '
@@ -527,7 +546,12 @@ class AppDatabase extends _$AppDatabase {
           for (final row in rows)
             (
               food: foodTable.map(row.data),
-              grams: row.read<int>('grams'),
+              amount: EntryAmount.stored(
+                grams: row.read<int>('grams'),
+                unit: row.read<String?>('unit'),
+                count: row.read<int?>('unit_count'),
+                unitGrams: row.read<int?>('unit_grams'),
+              ),
               calories: row.read<int>('calories'),
             ),
         ],

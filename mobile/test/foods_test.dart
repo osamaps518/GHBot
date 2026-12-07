@@ -290,8 +290,8 @@ void main() {
 
     expect(
       [
-        for (final (:food, :grams, :calories) in recent)
-          (food.id, grams, calories),
+        for (final (:food, :amount, :calories) in recent)
+          (food.id, amount.grams, calories),
       ],
       [('rice', 2000, 2600), ('oil', 100, 884)],
     );

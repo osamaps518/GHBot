@@ -144,7 +144,7 @@ void main() {
 
     expect((await database.searchStoredFoods('rice')).single.id, 'rice');
     final recent = (await database.watchRecentFoods().first).single;
-    expect((recent.grams, recent.calories), (1500, 1950));
+    expect((recent.amount.grams, recent.calories), (1500, 1950));
   });
 
   test('a failed save keeps neither the entry nor the food change', () async {

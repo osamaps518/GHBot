@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_failure.dart';
 import '../core/database.dart';
+import '../food_log/entry.dart';
 import '../l10n/app_localizations.dart';
 import 'food.dart';
 import 'foods_api.dart';
@@ -251,7 +252,7 @@ class _OfflineNote extends StatelessWidget {
 class _RecentFoods extends StatelessWidget {
   const _RecentFoods({required this.foods, required this.onChosen});
 
-  final Stream<List<({Food food, int grams, int calories})>> foods;
+  final Stream<List<({Food food, EntryAmount amount, int calories})>> foods;
   final void Function(Food food, int grams) onChosen;
 
   @override
@@ -275,12 +276,12 @@ class _RecentFoods extends StatelessWidget {
             ),
             _FoodList(
               tiles: [
-                for (final (:food, :grams, :calories) in recent)
+                for (final (:food, :amount, :calories) in recent)
                   _FoodTile(
                     food: food,
-                    detail: '${formatTenths(grams)} ${l10n.gramsUnit}',
+                    detail: '${formatTenths(amount.grams)} ${l10n.gramsUnit}',
                     calories: calories,
-                    onTap: () => onChosen(food, grams),
+                    onTap: () => onChosen(food, amount.grams),
                   ),
               ],
             ),

@@ -296,6 +296,46 @@ void main() {
       expect(entry.totals.calories, 2989);
     });
 
+    test('is remembered per food: the newest entry that is not deleted, '
+        'or none', () async {
+      expect(await database.lastAmount('milk'), isNull);
+
+      for (final (hour, amount) in [
+        (9, EntryAmount.unit('cup', 200, 245000)),
+        (10, const EntryAmount.grams(1500)),
+        (11, EntryAmount.unit(mlUnit, 25000, 1031)),
+      ]) {
+        await database.logEntry(
+          food: milk,
+          meal: const DiaryMeal(Meal.lunch),
+          amount: amount,
+          diaryDay: '2026-11-23',
+          loggedAt: DateTime.utc(2026, 11, 23, hour),
+        );
+      }
+
+      expect(
+        await database.lastAmount('milk'),
+        EntryAmount.unit(mlUnit, 25000, 1031),
+      );
+
+      final newest = (await database.watchDiaryDay('2026-11-23').first).last;
+      await database.deleteEntry(newest.entry.id);
+
+      expect(await database.lastAmount('milk'), const EntryAmount.grams(1500));
+      expect(await database.lastAmount('rice'), isNull);
+    });
+
+    test('is what a recent food comes with: its last unit and count, and '
+        'its calories', () async {
+      await log(EntryAmount.unit('cup', 250, 245000));
+
+      final recent = (await database.watchRecentFoods().first).single;
+
+      expect(recent.amount, EntryAmount.unit('cup', 250, 245000));
+      expect(recent.calories, 3736);
+    });
+
     test('that the server would refuse is not saved', () async {
       await expectLater(
         log(EntryAmount.unit(mlUnit, 1, 998)),
