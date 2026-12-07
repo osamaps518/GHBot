@@ -406,7 +406,7 @@
       },
       "grams": {
         "type": "String",
-        "description": "Grams per unit, with Western digits and at most 1 decimal."
+        "description": "Grams per unit, with Western digits and at most 3 decimals, none trailing."
       }
     }
   },

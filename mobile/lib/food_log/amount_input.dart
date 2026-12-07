@@ -146,8 +146,9 @@ class AmountField extends StatelessWidget {
   final AmountInputController input;
   final bool showError;
 
-  /// Under the field: what one of a unit weighs, "1 cup = 245 g", or what
-  /// the typed millilitres weigh, "250 ml ≈ 258 g", rounded to whole grams.
+  /// Under the field: what one of a unit weighs, "1 cup = 245 g", with up to
+  /// 3 decimals, or what the typed millilitres weigh, "250 ml ≈ 258 g",
+  /// rounded to whole grams.
   /// Nothing for grams, or for millilitres the server would refuse, or while
   /// the field shows its error.
   String? _hint(AppLocalizations l10n) {
@@ -165,7 +166,7 @@ class AmountField extends StatelessWidget {
     final unitGrams = input.chosen.unitGrams!;
     return l10n.unitWeightHint(
       l10n.unitName(unit, 1),
-      formatTenths((unitGrams + 50) ~/ 100),
+      formatThousandths(unitGrams),
     );
   }
 

@@ -919,6 +919,27 @@ void main() {
       expect(find.text('1 cup = 245 g'), findsOneWidget);
     });
 
+    testWidgets('a unit weight with thousandths shows as saved', (
+      tester,
+    ) async {
+      final database = await _pumpDiary(tester);
+      await database.logEntry(
+        food: Food.fromJson({
+          ...riceJson,
+          'name_en': 'Salt',
+          'units': {'tablespoon': 0.049},
+        }),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: EntryAmount.unit('tablespoon', 300, 49),
+        diaryDay: diaryDayOf(DateTime.now()),
+        loggedAt: DateTime.now(),
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Salt'));
+
+      expect(find.text('1 tablespoon = 0.049 g'), findsOneWidget);
+    });
+
     testWidgets('a count the server accepts through a light unit reopens, '
         'and moving only its day keeps it', (tester) async {
       final database = await _pumpDiary(tester);

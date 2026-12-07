@@ -36,6 +36,13 @@ int roundTenths(int tenths) => (tenths + 5) ~/ 10;
 String formatTenths(int tenths) =>
     tenths % 10 == 0 ? '${tenths ~/ 10}' : '${tenths ~/ 10}.${tenths % 10}';
 
+/// [thousandths] with its decimals only when it has them: 245000 is "245",
+/// 49 "0.049", 245500 "245.5".
+String formatThousandths(int thousandths) {
+  final fraction = (thousandths % 1000).toString().padLeft(3, '0');
+  return '${thousandths ~/ 1000}.$fraction'.replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
 /// A typed value per 100 g in tenths, or null unless it is from 0 to [max]
 /// tenths with at most 1 decimal.
 int? parsePer100g(String typed, int max) {
