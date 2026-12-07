@@ -47,7 +47,8 @@ The regional dishes are drafts until an expert advisor approves them in the
 app ([#79](https://github.com/osamaps518/GHBot/issues/79)).
 
 - Hoteit et al. (2021), *F1000Research* 10:12 (Lebanese University / WHO).
-  The study data are CC0. [OSF dataset](https://doi.org/10.17605/OSF.IO/QKFN8)
+  The article is CC BY 4.0. The OSF data are CC0.
+  [OSF dataset](https://doi.org/10.17605/OSF.IO/QKFN8)
 - Abou Jaoude et al. (2010), *Dairy Science & Technology* 90:699 (American
   University of Beirut), for labaneh and akkawi cheese.
 - Abu-Alruz (2023), *Current Research in Nutrition and Food Science* 11(1)
