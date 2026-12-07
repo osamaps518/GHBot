@@ -82,6 +82,39 @@ int? parseGrams(String typed) {
 /// 2 cups of 245 g is `gramsOf(200, 245000)`, 4900.
 int gramsOf(int count, int unitGrams) => (count * unitGrams + 5000) ~/ 10000;
 
+/// A typed count of units in hundredths, or null unless it is greater than 0
+/// and has at most 2 decimals: the server's rules.
+int? parseCount(String typed) {
+  final match = RegExp(r'^(\d{1,6})(?:\.(\d{1,2})?0*)?$')
+      .firstMatch(westernNumberText(typed));
+  if (match == null) return null;
+  final decimals = (match[2] ?? '').padRight(2, '0');
+  final hundredths = int.parse(match[1]!) * 100 + int.parse(decimals);
+  return hundredths > 0 ? hundredths : null;
+}
+
+/// [hundredths] with its decimals only when it has them: 250 is "2.5", 200
+/// "2", 205 "2.05".
+String formatHundredths(int hundredths) {
+  final fraction = (hundredths % 100).toString().padLeft(2, '0');
+  return '${hundredths ~/ 100}.$fraction'.replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
+/// The amount typed in [typed]: grams when [unit] is null, otherwise a count
+/// of [unit] weighing [unitGrams] thousandths of a gram each. Null unless
+/// the server would take it: the grams, typed or worked out, must be above
+/// 0 and at most 5000.
+EntryAmount? parseAmount(String typed, {String? unit, int? unitGrams}) {
+  if (unit == null) {
+    final grams = parseGrams(typed);
+    return grams == null ? null : EntryAmount.grams(grams);
+  }
+  final count = parseCount(typed);
+  if (count == null) return null;
+  final amount = EntryAmount.unit(unit, count, unitGrams!);
+  return amount.grams > 0 && amount.grams <= 50000 ? amount : null;
+}
+
 /// How much was logged: grams alone, or a count of a unit.
 class EntryAmount {
   const EntryAmount.grams(this.grams)

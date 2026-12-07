@@ -468,4 +468,58 @@ void main() {
       );
     });
   });
+
+  group('typing an amount', () {
+    for (final (typed, count) in [
+      ('2', 200),
+      ('2.5', 250),
+      ('0.25', 25),
+      ('٢٫٥', 250),
+      ('0.01', 1),
+      ('0', null),
+      ('1.255', null),
+      ('-1', null),
+      ('', null),
+      ('abc', null),
+    ]) {
+      test('count "$typed" is ${count ?? 'refused'}', () {
+        expect(parseCount(typed), count);
+      });
+    }
+
+    test('a count shows its decimals only when it has them', () {
+      expect([200, 250, 205, 1].map(formatHundredths), [
+        '2',
+        '2.5',
+        '2.05',
+        '0.01',
+      ]);
+    });
+
+    for (final (name, typed, unit, unitGrams, amount) in [
+      ('grams', '150', null, null, const EntryAmount.grams(1500)),
+      (
+        '2 cups of 245 g',
+        '2',
+        'cup',
+        245000,
+        EntryAmount.unit('cup', 200, 245000),
+      ),
+      (
+        '250 ml at 1.031 g/ml',
+        '250',
+        mlUnit,
+        1031,
+        EntryAmount.unit(mlUnit, 25000, 1031),
+      ),
+      ('21 cups, which are over 5000 g', '21', 'cup', 245000, null),
+      ('0.01 ml, which is 0 g', '0.01', mlUnit, 998, null),
+      ('1.255 cups', '1.255', 'cup', 245000, null),
+      ('5001 g', '5001', null, null, null),
+    ]) {
+      test('$name gives ${amount == null ? 'nothing' : 'its amount'}', () {
+        expect(parseAmount(typed, unit: unit, unitGrams: unitGrams), amount);
+      });
+    }
+  });
 }
