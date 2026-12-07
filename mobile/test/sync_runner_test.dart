@@ -35,9 +35,28 @@ Map<String, Object?> _rice150Json(String id) => {
   'meal_name': null,
   'diary_day': '2026-11-23',
   'grams': 150.0,
+  'unit': null,
+  'unit_count': null,
+  'unit_grams': null,
   'logged_at': '2026-11-23T10:00:00.000Z',
   'per_100g': {'calories': 130.0, 'protein': 2.7, 'carbs': 28.2, 'fat': 0.3},
   'totals': {'calories': 195.0, 'protein': 4.1, 'carbs': 42.3, 'fat': 0.5},
+};
+
+/// Milk with cups and a density, as `GET /foods` sends it.
+const _milkJson = {
+  'id': 'milk',
+  'name_ar': 'حليب',
+  'name_en': 'Milk',
+  'calories': 61.0,
+  'protein': 3.3,
+  'carbs': 4.8,
+  'fat': 3.3,
+  'units': {'cup': 245.0},
+  'density': 1.031,
+  'barcode': null,
+  'own': false,
+  'revision': 0,
 };
 
 void main() {
@@ -101,6 +120,92 @@ void main() {
     expect(await database.unsentEntries(), isEmpty);
     expect(backend.entries, {id: _rice150Json(id)});
     expect(backend.entryRequests, hasLength(2));
+  });
+
+  group('an entry in a unit', () {
+    Future<String> logMilk(EntryAmount amount) async {
+      backend.foods = [...backend.foods, _milkJson];
+      await database.logEntry(
+        food: Food.fromJson(_milkJson),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: amount,
+        diaryDay: '2026-11-23',
+        loggedAt: DateTime.utc(2026, 11, 23, 10),
+      );
+      return (await database.unsentEntries()).last.id;
+    }
+
+    test('is sent with its unit, count and grams per unit as plain numbers, '
+        'and an entry in grams with nulls', () async {
+      final cups = await logMilk(EntryAmount.unit('cup', 200, 245000));
+      final ml = await logMilk(EntryAmount.unit(mlUnit, 25000, 1031));
+      final grams = await logMilk(const EntryAmount.grams(1000));
+
+      await runner.run();
+
+      Map<String, Object?> sentUnit(String id) => {
+        for (final key in ['grams', 'unit', 'unit_count', 'unit_grams'])
+          key: backend.entries[id]![key],
+      };
+      expect(sentUnit(cups), {
+        'grams': 490.0,
+        'unit': 'cup',
+        'unit_count': 2.0,
+        'unit_grams': 245.0,
+      });
+      expect(sentUnit(ml), {
+        'grams': 257.8,
+        'unit': 'ml',
+        'unit_count': 250.0,
+        'unit_grams': 1.031,
+      });
+      expect(sentUnit(grams), {
+        'grams': 100.0,
+        'unit': null,
+        'unit_count': null,
+        'unit_grams': null,
+      });
+    });
+
+    test("a pulled copy replaces the phone's unit, and one in grams clears "
+        'it', () async {
+      final id = await logMilk(EntryAmount.unit('cup', 200, 245000));
+      await runner.run();
+      backend.storeEntry('alice', {
+        ...backend.entries[id]!,
+        'revision': 2,
+        'unit_count': 3.0,
+        'grams': 735.0,
+        'totals': {
+          'calories': 448.4,
+          'protein': 24.3,
+          'carbs': 35.3,
+          'fat': 24.3,
+        },
+      });
+      await runner.run();
+
+      Future<List<Object?>> stored() async {
+        final entry =
+            (await database.watchDiaryDay('2026-11-23').first).single.entry;
+        return [entry.grams, entry.unit, entry.unitCount, entry.unitGrams];
+      }
+
+      expect(await stored(), [7350, 'cup', 300, 245000]);
+
+      backend.storeEntry('alice', {
+        ...backend.entries[id]!,
+        'revision': 3,
+        'unit': null,
+        'unit_count': null,
+        'unit_grams': null,
+        'grams': 100.0,
+        'totals': {'calories': 61.0, 'protein': 3.3, 'carbs': 4.8, 'fat': 3.3},
+      });
+      await runner.run();
+
+      expect(await stored(), [1000, null, null, null]);
+    });
   });
 
   test('offline, nothing is sent; online, the entry is', () async {

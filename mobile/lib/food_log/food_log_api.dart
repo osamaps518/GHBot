@@ -159,6 +159,8 @@ class _KeptEntry {
 
   static FoodLogEntryTableCompanion _columns(Map<String, Object?> json) {
     int tenths(Object? number) => ((number as num) * 10).round();
+    int? scaled(Object? number, int factor) =>
+        number == null ? null : ((number as num) * factor).round();
     final per100g = json['per_100g'] as Map<String, Object?>;
     final totals = json['totals'] as Map<String, Object?>;
     final revision = json['revision'] as int;
@@ -168,6 +170,9 @@ class _KeptEntry {
       mealName: Value(json['meal_name'] as String?),
       diaryDay: Value(json['diary_day'] as String),
       grams: Value(tenths(json['grams'])),
+      unit: Value(json['unit'] as String?),
+      unitCount: Value(scaled(json['unit_count'], 100)),
+      unitGrams: Value(scaled(json['unit_grams'], 1000)),
       caloriesPer100g: Value(tenths(per100g['calories'])),
       proteinPer100g: Value(tenths(per100g['protein'])),
       carbsPer100g: Value(tenths(per100g['carbs'])),
@@ -184,7 +189,8 @@ class _KeptEntry {
 }
 
 /// [entry] as the server reads it: grams and values as plain numbers with
-/// 1 decimal (decision 30).
+/// 1 decimal (decision 30), the unit's count with 2 and its grams with 3.
+/// An entry in grams sends null for all three unit fields.
 Map<String, Object?> _json(FoodLogEntry entry) {
   Map<String, double> nutrients(Nutrients values) => {
     'calories': values.calories / 10,
@@ -192,6 +198,8 @@ Map<String, Object?> _json(FoodLogEntry entry) {
     'carbs': values.carbs / 10,
     'fat': values.fat / 10,
   };
+  double? divided(int? number, int divisor) =>
+      number == null ? null : number / divisor;
   return {
     'revision': entry.revision,
     'food_id': entry.foodId,
@@ -199,6 +207,9 @@ Map<String, Object?> _json(FoodLogEntry entry) {
     'meal_name': entry.mealName,
     'diary_day': entry.diaryDay,
     'grams': entry.grams / 10,
+    'unit': entry.unit,
+    'unit_count': divided(entry.unitCount, 100),
+    'unit_grams': divided(entry.unitGrams, 1000),
     'logged_at': entry.loggedAt.toUtc().toIso8601String(),
     'per_100g': nutrients(entry.per100g),
     'totals': nutrients(entry.totals),
