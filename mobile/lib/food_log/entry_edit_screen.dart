@@ -4,14 +4,17 @@ import '../core/database.dart';
 import '../core/theme.dart';
 import '../foods/food.dart';
 import '../l10n/app_localizations.dart';
+import 'amount_input.dart';
 import 'amount_screen.dart';
 import 'entry.dart';
 import 'meal.dart';
 import 'move_day_sheet.dart';
 
-/// Changes a logged entry's grams or its day, or deletes it after asking.
-/// The totals come from the entry's own values per 100 g (decision 21).
-/// Both write to the phone's database, then close the screen, unless Back
+/// Changes a logged entry's amount (its unit and count, or its grams) or its
+/// day, or deletes it after asking. A new count in the entry's own unit
+/// keeps the grams per unit it was logged with; another unit takes the
+/// food's now (decision 39). The totals come from the entry's own values per
+/// 100 g (decision 21). Both write to the phone's database, then close the screen, unless Back
 /// closed it meanwhile.
 class EntryEditScreen extends StatefulWidget {
   const EntryEditScreen({
@@ -39,33 +42,37 @@ class EntryEditScreen extends StatefulWidget {
 class _EntryEditScreenState extends State<EntryEditScreen> {
   FoodLogEntry get _entry => widget.logged.entry;
 
-  late final _grams = TextEditingController(text: formatTenths(_entry.grams));
+  late final _input = AmountInputController(
+    food: widget.logged.food,
+    start: _entry.amount,
+    own: _entry.amount,
+  );
 
   /// The day chosen in the move sheet, the entry's own until then.
   late var _day = _entry.diaryDay;
 
-  /// Set once Save was tapped with grams the server would refuse.
+  /// Set once Save was tapped with an amount the server would refuse.
   var _showError = false;
   var _saving = false;
 
   @override
   void dispose() {
-    _grams.dispose();
+    _input.dispose();
     super.dispose();
   }
 
-  /// Saves the grams and the day that changed, both or neither.
+  /// Saves the amount and the day that changed, both or neither.
   Future<void> _save() async {
-    final grams = parseGrams(_grams.text);
-    if (grams == null) {
+    final amount = _input.amount;
+    if (amount == null) {
       setState(() => _showError = true);
       return;
     }
     setState(() => _saving = true);
     final database = widget.database;
     await database.transaction(() async {
-      if (grams != _entry.grams) {
-        await database.changeAmount(_entry.id, EntryAmount.grams(grams));
+      if (amount != _entry.amount) {
+        await database.changeAmount(_entry.id, amount);
       }
       if (_day != _entry.diaryDay) await database.moveEntry(_entry.id, _day);
     });
@@ -129,12 +136,10 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     );
   }
 
-  /// Save stays off until the grams or the day differ from the entry's.
+  /// Save stays off until the amount or the day differ from the entry's.
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final grams = parseGrams(_grams.text);
-    final changed = grams != _entry.grams || _day != _entry.diaryDay;
     return Scaffold(
       appBar: AppBar(
         title: FoodHeading(food: widget.logged.food, per100g: _entry.per100g),
@@ -149,41 +154,49 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                children: [
-                  if (_entry.refused) ...[
-                    const _RefusedAlert(),
-                    const SizedBox(height: 18),
-                  ],
-                  GramsField(
-                    controller: _grams,
-                    showError: _showError && grams == null,
-                    onChanged: () => setState(() {}),
+        child: ListenableBuilder(
+          listenable: _input,
+          builder: (context, _) {
+            final amount = _input.amount;
+            final changed = amount != _entry.amount || _day != _entry.diaryDay;
+            return Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    children: [
+                      if (_entry.refused) ...[
+                        const _RefusedAlert(),
+                        const SizedBox(height: 18),
+                      ],
+                      UnitChips(input: _input),
+                      const SizedBox(height: 18),
+                      AmountField(
+                        input: _input,
+                        showError: _showError && amount == null,
+                      ),
+                      const SizedBox(height: 18),
+                      TotalsPreview(
+                        totals: entryTotals(_entry.per100g, amount?.grams ?? 0),
+                      ),
+                      const SizedBox(height: 18),
+                      _DayField(day: _day, onTap: _saving ? null : _chooseDay),
+                    ],
                   ),
-                  const SizedBox(height: 18),
-                  TotalsPreview(
-                    totals: entryTotals(_entry.per100g, grams ?? 0),
-                  ),
-                  const SizedBox(height: 18),
-                  _DayField(day: _day, onTap: _saving ? null : _chooseDay),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: changed && !_saving ? _save : null,
-                  child: Text(l10n.save),
                 ),
-              ),
-            ),
-          ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: changed && !_saving ? _save : null,
+                      child: Text(l10n.save),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

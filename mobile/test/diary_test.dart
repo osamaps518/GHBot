@@ -798,4 +798,115 @@ void main() {
       expect((await database.unsentEntries()).single.diaryDay, '2026-11-29');
     });
   });
+
+  group('changing an entry logged in a unit', () {
+    /// Logs 2 cups of milk at 245 g into today's lunch, then gives the food
+    /// the [units] it has now, and opens the entry from the diary.
+    Future<AppDatabase> openTwoCups(
+      WidgetTester tester, {
+      Map<String, Object?> units = const {'cup': 250.0, 'piece': 123.0},
+    }) async {
+      final database = await _pumpDiary(tester);
+      final milk = {...riceJson, 'name_en': 'Milk', 'calories': 62.0};
+      await database.logEntry(
+        food: Food.fromJson({
+          ...milk,
+          'units': {'cup': 245.0},
+        }),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: EntryAmount.unit('cup', 200, 245000),
+        diaryDay: diaryDayOf(DateTime.now()),
+        loggedAt: DateTime.now(),
+      );
+      await database.storeFood(Food.fromJson({...milk, 'units': units}));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Milk'));
+      return database;
+    }
+
+    Future<void> save(WidgetTester tester) async {
+      await tester.tap(find.text(english.save));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens at the entry\'s unit and count, and a new count keeps '
+        'the weight the cup had when it was logged', (tester) async {
+      final database = await openTwoCups(tester);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('cups'), findsOneWidget);
+      expect(find.text('1 cup = 245 g'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+
+      await tester.enterText(find.byType(TextField), '3');
+      await tester.pump();
+      expect(find.text('456'), findsOneWidget);
+      await save(tester);
+
+      final entry = (await database.unsentEntries()).single;
+      expect(
+        (entry.grams, entry.unit, entry.unitCount, entry.unitGrams),
+        (7350, 'cup', 300, 245000),
+      );
+      expect(entry.totals.calories, 4557);
+    });
+
+    testWidgets('another unit uses the food\'s weight for it now, and the '
+        'entry\'s own unit brings back its count and weight', (tester) async {
+      final database = await openTwoCups(tester);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'piece'));
+      await tester.pump();
+      expect(find.text('1 piece = 123 g'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'cup'));
+      await tester.pump();
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('1 cup = 245 g'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'piece'));
+      await tester.pump();
+      await save(tester);
+
+      final entry = (await database.unsentEntries()).single;
+      expect(
+        (entry.grams, entry.unit, entry.unitCount, entry.unitGrams),
+        (1230, 'piece', 100, 123000),
+      );
+    });
+
+    testWidgets('the entry\'s own unit is offered even when the food lost '
+        'it', (tester) async {
+      await openTwoCups(tester, units: const {'piece': 123.0});
+
+      expect(find.widgetWithText(ChoiceChip, 'cup'), findsOneWidget);
+      expect(find.text('1 cup = 245 g'), findsOneWidget);
+    });
+
+    testWidgets('changing only the day keeps the amount in its unit', (
+      tester,
+    ) async {
+      final database = await openTwoCups(tester);
+
+      await tester.tap(find.text(_dateText(_today())));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.widgetWithText(ListTile, english.yesterday),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await save(tester);
+
+      final entry = (await database.unsentEntries()).single;
+      expect(entry.diaryDay, _daysAgo(1));
+      expect(
+        (entry.grams, entry.unit, entry.unitCount, entry.unitGrams),
+        (4900, 'cup', 200, 245000),
+      );
+    });
+  });
 }
