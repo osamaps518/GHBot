@@ -960,3 +960,82 @@ both. The server keeps names as sent and refuses an empty one, so the phone
 sends an empty name as none. Where Dart and Python disagree on what a space is,
 the phone takes the wider set: a refusal it shows at once is better than one
 from the server, which leaves the food and its entries waiting.
+
+---
+
+## 39. Amounts and units
+
+**Status:** Accepted, 2026-12-07 (#63).
+
+The trainee can log "2 cups" or "1 piece" instead of weighing. An entry is still
+saved in grams, and also keeps three fields: `unit` (one of the 25 codes of a
+food's units, `ml`, or none for grams), `unit_count` and `unit_grams` (the grams
+of one unit when it was logged). All three are set or all three are none, so an
+entry logged in grams before this works as it did. `grams` must equal
+`unit_count × unit_grams`, rounded half up to 0.1 like the totals (decision 30).
+Both the phone and the server check it (decision 31).
+
+**Units of measure.** All integers, as in decision 30:
+
+| Value | Stored as | Example |
+|---|---|---|
+| grams | tenths | 490 g is 4900 |
+| a count | hundredths | 2.5 cups is 250 |
+| grams per unit, density | thousandths | 245 g is 245000; 1.031 g/ml is 1031 |
+
+An entry's grams from a unit are `(count × unit_grams + 5000) div 10000` tenths.
+
+| Unit | Count | Grams per unit | Grams |
+|---|---|---|---|
+| cup | 2 | 245 | 490.0 |
+| tablespoon | 0.5 | 16.7 | 8.4 (8.35, a tie, goes up) |
+| ml | 250 | 1.031 | 257.8 (257.75) |
+| piece | 1.25 | 123 | 153.8 (153.75) |
+| ml | 0.01 | 0.998 | 0.0, refused: grams must be above 0 |
+
+The count and the grams per unit have no upper limit of their own: the 5000 g
+limit on `grams` already bounds them, and 5500 ml of vanilla extract at 0.879
+g/ml is 4834.5 g and must pass.
+
+**Why an entry keeps `unit_grams`.** A food's weight for a unit can change after
+the entry is logged: a corrected piece weight, a new seed. The entry's totals
+come from its own values (decisions 21 and 33), and its grams must too, or the
+diary would change under the trainee. So changing the count of "2 cups" uses the
+cup it was logged with. The server doesn't check `unit_grams` against the food's
+current units, for the same reason it doesn't check `per_100g` against the food
+(decision 33). Picking another unit in the edit screen uses the food's weight
+for it now; going back to the entry's own unit brings back its count and weight.
+
+**Why `ml` uses density.** Millilitres are not a unit of the food, they are a
+volume, and what one weighs depends on the food: milk is 1.031 g/ml, vanilla
+extract 0.879. So `ml` is offered only for a food with a density, and its grams per
+unit is the density. It uses the same three fields and the same check as any
+other unit, with no second kind of entry. A density of 0 counts as none. A food
+with a density and no units, such as rice milk, still starts at 100 g, never at
+ml. We turned down one fixed 1 g/ml for every liquid: it is only right for water.
+
+**Why the last unit comes from the entries.** The phone already has every entry
+with its unit, and the pull brings them to a new phone, so the newest entry that
+isn't deleted says what the food was last logged in. A table of last units
+would be a second copy to keep in step. A food chosen from "recently logged"
+starts at its last unit and count, which extends #59's rule of starting at the
+last grams, at the food's weight for the unit today. Any other food logged before
+starts at its last unit at 1 (100 for grams and ml). A food never logged starts
+at its first unit at 1, or at 100 g without units. If the last unit is gone (the
+food lost it, or its density), it starts as if never logged.
+
+**Why the pull marker is cleared.** The phone stores a food when an entry needs
+it, from search or from a pull. Foods already on the phone when it upgrades to
+schema 7 have no units. Clearing the pull marker makes the next pull bring every
+entry again with its food, now carrying units. Without it, a food would show
+grams only until the trainee searched for it again.
+
+**Display.** A food's units sort by the order of the code list, not the order
+the server sends: JSONB doesn't keep key order. The amount step offers the units,
+then grams, then ml with a density. + and − change a unit's count by 0.5, grams
+by 10 g and ml by 10 ml, and stay off when the step would leave the amount
+refused. A diary line reads "2 ملعقة كبيرة · 60 غ". Arabic puts the singular name
+after the number; English says "cups" for anything but exactly 1, so 1.5 is
+"1.5 cups". Unit names are in Modern Standard Arabic, which replaces the
+colloquial words of the source list for medium piece, glass, bowl, sandwich,
+scoop and bunch.
