@@ -62,12 +62,14 @@ final _riceWithUnitsJson = {
 typedef _Chosen = ({String foodId, EntryAmount amount});
 
 /// Opens the search screen on [database] (an in-memory one by default) for a
-/// signed-in user. Returns the database, the foods chosen, and the screen's
+/// signed-in user, as the home screen, or pushed on [pushedOn] over a screen
+/// saying "previous screen". Returns the database, the foods chosen, and the screen's
 /// API.
 Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
   WidgetTester tester,
   FakeBackend backend, {
   AppDatabase? database,
+  GlobalKey<NavigatorState>? pushedOn,
 }) async {
   SharedPreferencesAsyncPlatform.instance =
       InMemorySharedPreferencesAsync.withData({'dev_subject': 'alice'});
@@ -78,20 +80,26 @@ Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
   database ??= _memoryDatabase();
   final chosen = <_Chosen>[];
   final foodsApi = FoodsApi(session);
+  Widget search() => FoodSearchScreen(
+    title: 'Add to lunch',
+    database: database!,
+    foodsApi: foodsApi,
+    onChosen: (food, amount) => chosen.add((foodId: food.id, amount: amount)),
+  );
   await tester.pumpWidget(
     MaterialApp(
+      navigatorKey: pushedOn,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: const [Locale('en'), Locale('ar')],
       theme: lightTheme,
-      home: FoodSearchScreen(
-        title: 'Add to lunch',
-        database: database,
-        foodsApi: foodsApi,
-        onChosen: (food, amount) =>
-            chosen.add((foodId: food.id, amount: amount)),
-      ),
+      home: pushedOn == null ? search() : const Text('previous screen'),
     ),
   );
+  if (pushedOn != null) {
+    unawaited(
+      pushedOn.currentState!.push(MaterialPageRoute(builder: (_) => search())),
+    );
+  }
   await tester.pumpAndSettle();
   return (database, chosen, foodsApi);
 }
@@ -269,6 +277,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(chosen, hasLength(1));
+  });
+
+  testWidgets('going back while the last amount is looked up chooses nothing '
+      'and leaves the previous screen showing', (tester) async {
+    final database = _SlowDatabase();
+    final navigator = GlobalKey<NavigatorState>();
+    final (_, chosen, _) = await _pumpSearch(
+      tester,
+      FakeBackend(),
+      database: database,
+      pushedOn: navigator,
+    );
+    await _search(tester, 'rice');
+
+    await tester.tap(find.text('Cooked white rice'));
+    navigator.currentState!.pop();
+    await tester.pump();
+    database.lookup.complete();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(chosen, isEmpty);
+    expect(find.text('previous screen'), findsOneWidget);
   });
 
   testWidgets('offline, own foods show with the logged ones, first, with '
