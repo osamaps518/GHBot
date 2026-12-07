@@ -740,10 +740,10 @@ abstract class AppLocalizations {
   /// **'أدخل كمية أكبر من 0 حتى 5000 غ، بمنزلة عشرية واحدة على الأكثر.'**
   String get errorGrams;
 
-  /// The server's rules for a count of a unit or millilitres: greater than 0, at most 2 decimals, and at most 5000 g in all.
+  /// The server's rules for a count of a unit or millilitres: greater than 0, at most 2 decimals, and a weight that rounds to 0.1 to 5000 g.
   ///
   /// In ar, this message translates to:
-  /// **'أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، ووزنها حتى 5000 غ.'**
+  /// **'أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، على أن يكون وزنها بعد التقريب إلى 0.1 غ بين 0.1 و5000 غ.'**
   String get errorCount;
 
   /// No description provided for @today.

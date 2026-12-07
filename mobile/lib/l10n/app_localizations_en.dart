@@ -639,7 +639,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorCount =>
-      'Enter an amount above 0, with at most 2 decimals, up to 5000 g.';
+      'Enter an amount above 0, with at most 2 decimals. Its weight, rounded to 0.1 g, must be 0.1 to 5000 g.';
 
   @override
   String get today => 'Today';

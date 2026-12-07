@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghbot/core/database.dart';
 import 'package:ghbot/core/theme.dart';
@@ -76,10 +77,12 @@ Future<List<bool?>> _pumpAmount(
   AppDatabase database, {
   Food? food,
   EntryAmount start = const EntryAmount.grams(1500),
+  Locale locale = const Locale('en'),
 }) async {
   final closedWith = <bool?>[];
   await tester.pumpWidget(
     MaterialApp(
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: const [Locale('en'), Locale('ar')],
       theme: lightTheme,
@@ -348,6 +351,40 @@ void main() {
     expect(closedWith, isEmpty);
     expect(await database.watchRecentFoods().first, isEmpty);
   });
+
+  for (final locale in const [Locale('en'), Locale('ar')]) {
+    testWidgets('the count error shows in full on a 360 px screen and says '
+        'the weight must round to 0.1 to 5000 g (${locale.languageCode})', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final l10n = lookupAppLocalizations(locale);
+      final closedWith = await _pumpAmount(
+        tester,
+        _memoryDatabase(),
+        food: Food.fromJson({...riceJson, 'density': 0.998}),
+        locale: locale,
+      );
+      await tester.tap(find.widgetWithText(ChoiceChip, l10n.unitMlChip));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '0.01');
+
+      await tester.tap(find.text(l10n.logButton(l10n.mealName('lunch'))));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AmountScreen), findsOneWidget);
+      expect(closedWith, isEmpty);
+      expect(l10n.errorCount, allOf(contains('0.1'), contains('5000')));
+      final error = find.text(l10n.errorCount);
+      expect(error, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(error).didExceedMaxLines,
+        isFalse,
+      );
+    });
+  }
 
   testWidgets('adds the entry to the chosen meal on the diary day it was '
       'opened for, and closes', (tester) async {

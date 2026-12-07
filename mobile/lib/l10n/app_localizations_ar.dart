@@ -492,7 +492,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get errorCount =>
-      'أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، ووزنها حتى 5000 غ.';
+      'أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، على أن يكون وزنها بعد التقريب إلى 0.1 غ بين 0.1 و5000 غ.';
 
   @override
   String get today => 'اليوم';

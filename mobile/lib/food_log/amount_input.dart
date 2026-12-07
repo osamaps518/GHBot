@@ -137,7 +137,9 @@ class UnitChips extends StatelessWidget {
 }
 
 /// The amount field between the − and + buttons, with the unit's name after
-/// the number. [showError] shows the rule the typed amount breaks.
+/// the number. [showError] shows the rule the typed amount breaks; a count's
+/// rule is long, so it wraps under the buttons as well as the field, which
+/// only turns red.
 class AmountField extends StatelessWidget {
   const AmountField({super.key, required this.input, required this.showError});
 
@@ -214,9 +216,7 @@ class AmountField extends StatelessWidget {
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                           errorText: showError
-                              ? (unit == null
-                                    ? l10n.errorGrams
-                                    : l10n.errorCount)
+                              ? (unit == null ? l10n.errorGrams : '')
                               : null,
                         ),
                       ),
@@ -239,6 +239,13 @@ class AmountField extends StatelessWidget {
                 ),
               ],
             ),
+            if (showError && unit != null)
+              Text(
+                l10n.errorCount,
+                style: theme.textTheme.bodySmall!.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
           ],
         );
       },
