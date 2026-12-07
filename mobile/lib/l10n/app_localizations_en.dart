@@ -404,6 +404,196 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String unitName(String unit, num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'pieces',
+      one: 'piece',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'small pieces',
+      one: 'small piece',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'medium pieces',
+      one: 'medium piece',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'large pieces',
+      one: 'large piece',
+    );
+    String _temp4 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'slices',
+      one: 'slice',
+    );
+    String _temp5 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'cups',
+      one: 'cup',
+    );
+    String _temp6 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'glasses',
+      one: 'glass',
+    );
+    String _temp7 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'small cups',
+      one: 'small cup',
+    );
+    String _temp8 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'tablespoons',
+      one: 'tablespoon',
+    );
+    String _temp9 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'teaspoons',
+      one: 'teaspoon',
+    );
+    String _temp10 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'servings',
+      one: 'serving',
+    );
+    String _temp11 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'plates',
+      one: 'plate',
+    );
+    String _temp12 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'bowls',
+      one: 'bowl',
+    );
+    String _temp13 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ladles',
+      one: 'ladle',
+    );
+    String _temp14 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'loaves',
+      one: 'loaf',
+    );
+    String _temp15 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'sandwiches',
+      one: 'sandwich',
+    );
+    String _temp16 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'skewers',
+      one: 'skewer',
+    );
+    String _temp17 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'handfuls',
+      one: 'handful',
+    );
+    String _temp18 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'scoops',
+      one: 'scoop',
+    );
+    String _temp19 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'bars',
+      one: 'bar',
+    );
+    String _temp20 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'packets',
+      one: 'packet',
+    );
+    String _temp21 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'cans',
+      one: 'can',
+    );
+    String _temp22 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'bottles',
+      one: 'bottle',
+    );
+    String _temp23 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'cloves',
+      one: 'clove',
+    );
+    String _temp24 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'bunches',
+      one: 'bunch',
+    );
+    String _temp25 = intl.Intl.selectLogic(unit, {
+      'piece': '$_temp0',
+      'piece_small': '$_temp1',
+      'piece_medium': '$_temp2',
+      'piece_large': '$_temp3',
+      'slice': '$_temp4',
+      'cup': '$_temp5',
+      'glass': '$_temp6',
+      'small_cup': '$_temp7',
+      'tablespoon': '$_temp8',
+      'teaspoon': '$_temp9',
+      'serving': '$_temp10',
+      'plate': '$_temp11',
+      'bowl': '$_temp12',
+      'ladle': '$_temp13',
+      'loaf': '$_temp14',
+      'sandwich': '$_temp15',
+      'skewer': '$_temp16',
+      'handful': '$_temp17',
+      'scoop': '$_temp18',
+      'bar': '$_temp19',
+      'packet': '$_temp20',
+      'can': '$_temp21',
+      'bottle': '$_temp22',
+      'clove': '$_temp23',
+      'bunch': '$_temp24',
+      'ml': 'ml',
+      'other': '',
+    });
+    return '$_temp25';
+  }
+
+  @override
+  String get unitGramsChip => 'grams';
+
+  @override
+  String get unitMlChip => 'millilitres';
+
+  @override
   String caloriesPer100g(String calories) {
     return '$calories kcal per 100 g';
   }

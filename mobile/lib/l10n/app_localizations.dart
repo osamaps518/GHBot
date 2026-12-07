@@ -656,6 +656,24 @@ abstract class AppLocalizations {
   /// **'{meal, select, breakfast{الفطور} lunch{الغداء} dinner{العشاء} other{}}'**
   String mealName(String meal);
 
+  /// A unit's name after its number, as in '2 كوب'. Arabic keeps the singular after any number. Millilitres are the short 'مل'.
+  ///
+  /// In ar, this message translates to:
+  /// **'{unit, select, piece{حبة} piece_small{حبة صغيرة} piece_medium{حبة متوسطة} piece_large{حبة كبيرة} slice{شريحة} cup{كوب} glass{كأس} small_cup{فنجان} tablespoon{ملعقة كبيرة} teaspoon{ملعقة صغيرة} serving{حصة} plate{صحن} bowl{وعاء} ladle{مغرفة} loaf{رغيف} sandwich{شطيرة} skewer{سيخ} handful{حفنة} scoop{مِكيال} bar{لوح} packet{كيس} can{علبة} bottle{قنينة} clove{فص} bunch{حزمة} ml{مل} other{}}'**
+  String unitName(String unit, num count);
+
+  /// The grams choice among the unit chips.
+  ///
+  /// In ar, this message translates to:
+  /// **'غرام'**
+  String get unitGramsChip;
+
+  /// The millilitres choice among the unit chips.
+  ///
+  /// In ar, this message translates to:
+  /// **'مليلتر'**
+  String get unitMlChip;
+
   /// No description provided for @caloriesPer100g.
   ///
   /// In ar, this message translates to:

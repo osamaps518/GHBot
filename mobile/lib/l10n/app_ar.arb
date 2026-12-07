@@ -342,6 +342,28 @@
       }
     }
   },
+  "unitName": "{unit, select, piece{حبة} piece_small{حبة صغيرة} piece_medium{حبة متوسطة} piece_large{حبة كبيرة} slice{شريحة} cup{كوب} glass{كأس} small_cup{فنجان} tablespoon{ملعقة كبيرة} teaspoon{ملعقة صغيرة} serving{حصة} plate{صحن} bowl{وعاء} ladle{مغرفة} loaf{رغيف} sandwich{شطيرة} skewer{سيخ} handful{حفنة} scoop{مِكيال} bar{لوح} packet{كيس} can{علبة} bottle{قنينة} clove{فص} bunch{حزمة} ml{مل} other{}}",
+  "@unitName": {
+    "description": "A unit's name after its number, as in '2 كوب'. Arabic keeps the singular after any number. Millilitres are the short 'مل'.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "description": "The unit's code, such as cup, or ml."
+      },
+      "count": {
+        "type": "num",
+        "description": "How many units. English pluralises by it; it can have decimals, such as 2.5."
+      }
+    }
+  },
+  "unitGramsChip": "غرام",
+  "@unitGramsChip": {
+    "description": "The grams choice among the unit chips."
+  },
+  "unitMlChip": "مليلتر",
+  "@unitMlChip": {
+    "description": "The millilitres choice among the unit chips."
+  },
   "caloriesPer100g": "{calories} سعرة لكل 100 غ",
   "@caloriesPer100g": {
     "placeholders": {

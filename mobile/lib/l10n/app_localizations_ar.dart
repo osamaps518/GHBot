@@ -407,6 +407,46 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String unitName(String unit, num count) {
+    String _temp0 = intl.Intl.selectLogic(unit, {
+      'piece': 'حبة',
+      'piece_small': 'حبة صغيرة',
+      'piece_medium': 'حبة متوسطة',
+      'piece_large': 'حبة كبيرة',
+      'slice': 'شريحة',
+      'cup': 'كوب',
+      'glass': 'كأس',
+      'small_cup': 'فنجان',
+      'tablespoon': 'ملعقة كبيرة',
+      'teaspoon': 'ملعقة صغيرة',
+      'serving': 'حصة',
+      'plate': 'صحن',
+      'bowl': 'وعاء',
+      'ladle': 'مغرفة',
+      'loaf': 'رغيف',
+      'sandwich': 'شطيرة',
+      'skewer': 'سيخ',
+      'handful': 'حفنة',
+      'scoop': 'مِكيال',
+      'bar': 'لوح',
+      'packet': 'كيس',
+      'can': 'علبة',
+      'bottle': 'قنينة',
+      'clove': 'فص',
+      'bunch': 'حزمة',
+      'ml': 'مل',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get unitGramsChip => 'غرام';
+
+  @override
+  String get unitMlChip => 'مليلتر';
+
+  @override
   String caloriesPer100g(String calories) {
     return '$calories سعرة لكل 100 غ';
   }
