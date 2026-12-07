@@ -29,6 +29,18 @@ The command refuses invalid rows with their file and line number, writes all
 files in one transaction, updates changed catalog rows, and leaves removed
 rows in the table. CSV changes should be reviewed in a pull request.
 
+## usda.csv
+
+Contains 464 generic foods from [USDA FoodData Central](https://fdc.nal.usda.gov/),
+[SR Legacy, April 2018 release](https://fdc.nal.usda.gov/download-datasets/).
+USDA publishes these data under
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+U.S. Department of Agriculture, Agricultural Research Service.
+FoodData Central, 2019. fdc.nal.usda.gov.
+
+Vegetable piece weights use U.S. sizes (a cucumber is 301 g). See [Local piece weights for vegetables](https://github.com/osamaps518/GHBot/issues?q=is%3Aissue+in%3Atitle+%22Local+piece+weights+for+vegetables%22).
+
 ## open_food_facts.csv
 
 Contains data from Open Food Facts (https://world.openfoodfacts.org), available
