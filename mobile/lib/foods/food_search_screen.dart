@@ -40,8 +40,8 @@ class FoodSearchScreen extends StatefulWidget {
   final AppDatabase database;
   final FoodsApi foodsApi;
 
-  /// Called with the chosen food and the amount to start with: the amount
-  /// last logged for a recent food, otherwise 100 g.
+  /// Called with the chosen food and the amount to start with, by
+  /// [startAmount] (decision 39).
   final void Function(Food food, EntryAmount start) onChosen;
 
   @override
@@ -53,6 +53,10 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   late final _recentFoods = widget.database.watchRecentFoods();
   Timer? _waitForTyping;
   _Results? _results;
+
+  /// Set while the last amount of a chosen food is looked up, so a second
+  /// tap can't choose a food as well.
+  var _choosing = false;
 
   /// Each change of the text takes a number. Only the answer for the latest
   /// number is shown, so an older search that answers late is dropped.
@@ -128,6 +132,24 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     _onChanged('');
   }
 
+  /// Passes [food] on with its start amount. A recent food brings the amount
+  /// it was last logged with; for any other the phone looks it up. Nothing
+  /// is passed on if the screen was covered or closed meanwhile.
+  Future<void> _choose(Food food, {EntryAmount? recentAmount}) async {
+    if (_choosing) return;
+    _choosing = true;
+    try {
+      final last = recentAmount ?? await widget.database.lastAmount(food.id);
+      if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
+      widget.onChosen(
+        food,
+        startAmount(food, last: last, recent: recentAmount != null),
+      );
+    } finally {
+      _choosing = false;
+    }
+  }
+
   /// Opens the form, starting with the text typed now as the name, and
   /// chooses the food it saved.
   Future<void> _addOwnFood() async {
@@ -161,7 +183,10 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
           ),
           const SizedBox(height: 12),
           if (!typed)
-            _RecentFoods(foods: _recentFoods, onChosen: widget.onChosen)
+            _RecentFoods(
+              foods: _recentFoods,
+              onChosen: (food, amount) => _choose(food, recentAmount: amount),
+            )
           else if (results == null)
             const Padding(
               padding: EdgeInsets.all(32),
@@ -172,7 +197,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
           else if (results.foods.isEmpty)
             _NoResults(query: results.query, onAdd: _addOwnFood)
           else ...[
-            _FoundFoods(foods: results.foods, onChosen: widget.onChosen),
+            _FoundFoods(foods: results.foods, onChosen: _choose),
             _AddBelowResults(onAdd: _addOwnFood),
           ],
         ],
@@ -255,7 +280,7 @@ class _RecentFoods extends StatelessWidget {
   const _RecentFoods({required this.foods, required this.onChosen});
 
   final Stream<List<({Food food, EntryAmount amount, int calories})>> foods;
-  final void Function(Food food, EntryAmount start) onChosen;
+  final void Function(Food food, EntryAmount amount) onChosen;
 
   @override
   Widget build(BuildContext context) {
@@ -299,7 +324,7 @@ class _FoundFoods extends StatelessWidget {
   const _FoundFoods({required this.foods, required this.onChosen});
 
   final List<Food> foods;
-  final void Function(Food food, EntryAmount start) onChosen;
+  final void Function(Food food) onChosen;
 
   @override
   Widget build(BuildContext context) {
@@ -311,7 +336,7 @@ class _FoundFoods extends StatelessWidget {
             food: food,
             detail: l10n.per100g,
             calories: food.per100g.calories,
-            onTap: () => onChosen(food, const EntryAmount.grams(1000)),
+            onTap: () => onChosen(food),
           ),
       ],
     );

@@ -22,21 +22,7 @@ import 'fake_backend.dart';
 
 final english = lookupAppLocalizations(const Locale('en'));
 
-/// What the search screen passed on when a food was chosen.
-typedef _Chosen = ({String foodId, EntryAmount amount});
-
-/// Opens the search screen on an in-memory database for a signed-in user.
-/// Returns the database, the foods chosen, and the screen's API.
-Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
-  WidgetTester tester,
-  FakeBackend backend,
-) async {
-  SharedPreferencesAsyncPlatform.instance =
-      InMemorySharedPreferencesAsync.withData({'dev_subject': 'alice'});
-  final session = AuthSession(
-    ApiClient(client: backend.client, baseUrl: 'http://backend.test'),
-  );
-  await session.restoreSignIn();
+AppDatabase _memoryDatabase() {
   final database = AppDatabase(
     DatabaseConnection(
       NativeDatabase.memory(),
@@ -44,6 +30,52 @@ Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
     ),
   );
   addTearDown(database.close);
+  return database;
+}
+
+/// A database whose last-amount lookup waits for [lookup] to complete.
+class _SlowDatabase extends AppDatabase {
+  _SlowDatabase()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  final lookup = Completer<void>();
+
+  @override
+  Future<EntryAmount?> lastAmount(String foodId) async {
+    await lookup.future;
+    return super.lastAmount(foodId);
+  }
+}
+
+/// Rice with a cup of 245 g and a piece of 123 g.
+final _riceWithUnitsJson = {
+  ...riceJson,
+  'units': {'cup': 245.0, 'piece': 123.0},
+};
+
+/// What the search screen passed on when a food was chosen.
+typedef _Chosen = ({String foodId, EntryAmount amount});
+
+/// Opens the search screen on [database] (an in-memory one by default) for a
+/// signed-in user. Returns the database, the foods chosen, and the screen's
+/// API.
+Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
+  WidgetTester tester,
+  FakeBackend backend, {
+  AppDatabase? database,
+}) async {
+  SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.withData({'dev_subject': 'alice'});
+  final session = AuthSession(
+    ApiClient(client: backend.client, baseUrl: 'http://backend.test'),
+  );
+  await session.restoreSignIn();
+  database ??= _memoryDatabase();
   final chosen = <_Chosen>[];
   final foodsApi = FoodsApi(session);
   await tester.pumpWidget(
@@ -180,6 +212,63 @@ void main() {
 
     await tester.tap(find.text('Cooked white rice'));
     expect(chosen, [(foodId: 'rice', amount: const EntryAmount.grams(1800))]);
+  });
+
+  testWidgets('a food logged before starts at its last unit: a recent one at '
+      'the count it had, today\'s weight; a found one at 1', (tester) async {
+    final backend = FakeBackend()..foods = [_riceWithUnitsJson];
+    final (database, chosen, _) = await _pumpSearch(tester, backend);
+    await database.logEntry(
+      food: Food.fromJson(_riceWithUnitsJson),
+      meal: const DiaryMeal(Meal.lunch),
+      amount: EntryAmount.unit('cup', 200, 240000),
+      diaryDay: '2026-11-23',
+      loggedAt: DateTime.utc(2026, 11, 23, 12),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cooked white rice'));
+    await _search(tester, 'rice');
+    await tester.tap(find.text('Cooked white rice'));
+    await tester.pumpAndSettle();
+
+    expect(chosen, [
+      (foodId: 'rice', amount: EntryAmount.unit('cup', 200, 245000)),
+      (foodId: 'rice', amount: EntryAmount.unit('cup', 100, 245000)),
+    ]);
+  });
+
+  testWidgets('a food never logged starts at its first unit at 1', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..foods = [_riceWithUnitsJson];
+    final (_, chosen, _) = await _pumpSearch(tester, backend);
+
+    await _search(tester, 'rice');
+    await tester.tap(find.text('Cooked white rice'));
+    await tester.pumpAndSettle();
+
+    expect(chosen, [
+      (foodId: 'rice', amount: EntryAmount.unit('piece', 100, 123000)),
+    ]);
+  });
+
+  testWidgets('two taps while the last amount is looked up choose the food '
+      'once', (tester) async {
+    final database = _SlowDatabase();
+    final (_, chosen, _) = await _pumpSearch(
+      tester,
+      FakeBackend(),
+      database: database,
+    );
+    await _search(tester, 'rice');
+
+    await tester.tap(find.text('Cooked white rice'));
+    await tester.tap(find.text('Cooked white rice'));
+    database.lookup.complete();
+    await tester.pumpAndSettle();
+
+    expect(chosen, hasLength(1));
   });
 
   testWidgets('offline, own foods show with the logged ones, first, with '
