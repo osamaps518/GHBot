@@ -65,7 +65,7 @@ class _AmountScreenState extends State<AmountScreen> {
     await widget.database.logEntry(
       food: widget.food,
       meal: _meal,
-      grams: grams,
+      amount: EntryAmount.grams(grams),
       diaryDay: widget.diaryDay,
       loggedAt: DateTime.now(),
     );

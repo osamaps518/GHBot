@@ -44,7 +44,7 @@ class _SlowDatabase extends AppDatabase {
   Future<void> logEntry({
     required Food food,
     required DiaryMeal meal,
-    required int grams,
+    required EntryAmount amount,
     required String diaryDay,
     required DateTime loggedAt,
   }) async {
@@ -52,7 +52,7 @@ class _SlowDatabase extends AppDatabase {
     await super.logEntry(
       food: food,
       meal: meal,
-      grams: grams,
+      amount: amount,
       diaryDay: diaryDay,
       loggedAt: loggedAt,
     );
@@ -129,7 +129,7 @@ void main() {
     await database.logEntry(
       food: _rice,
       meal: const DiaryMeal(Meal.lunch),
-      grams: 1500,
+      amount: const EntryAmount.grams(1500),
       diaryDay: '2026-11-20',
       loggedAt: DateTime.utc(2026, 11, 24, 9, 30),
     );
@@ -160,7 +160,7 @@ void main() {
       database.logEntry(
         food: changedRice,
         meal: const DiaryMeal(Meal.lunch),
-        grams: 1500,
+        amount: const EntryAmount.grams(1500),
         diaryDay: '2026-11-23',
         loggedAt: DateTime.utc(2026, 11, 23, 12),
       ),

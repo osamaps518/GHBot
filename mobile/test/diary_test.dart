@@ -177,7 +177,7 @@ void main() {
       await database.logEntry(
         food: Food.fromJson(json),
         meal: DiaryMeal(meal),
-        grams: grams,
+        amount: EntryAmount.grams(grams),
         diaryDay: diaryDayOf(loggedAt),
         loggedAt: loggedAt,
       );
@@ -284,7 +284,7 @@ void main() {
       await database.logEntry(
         food: Food.fromJson(json),
         meal: const DiaryMeal(Meal.lunch),
-        grams: 1000,
+        amount: const EntryAmount.grams(1000),
         diaryDay: diaryDayOf(DateTime.now()),
         loggedAt: DateTime.now(),
       );
@@ -314,7 +314,7 @@ void main() {
     await database.logEntry(
       food: Food.fromJson(riceJson),
       meal: const DiaryMeal(Meal.lunch),
-      grams: 1500,
+      amount: const EntryAmount.grams(1500),
       diaryDay: diaryDayOf(DateTime.now()),
       loggedAt: DateTime.now(),
     );
@@ -352,7 +352,7 @@ void main() {
     ) => database.logEntry(
       food: Food.fromJson(json),
       meal: const DiaryMeal(Meal.lunch),
-      grams: grams,
+      amount: EntryAmount.grams(grams),
       diaryDay: day,
       loggedAt: DateTime.now(),
     );
@@ -561,7 +561,7 @@ void main() {
       await database.logEntry(
         food: Food.fromJson(riceJson),
         meal: const DiaryMeal(Meal.lunch),
-        grams: 1500,
+        amount: const EntryAmount.grams(1500),
         diaryDay: diaryDayOf(DateTime.now()),
         loggedAt: DateTime.now(),
       );
@@ -767,7 +767,7 @@ void main() {
       await database.logEntry(
         food: Food.fromJson(riceJson),
         meal: const DiaryMeal(Meal.lunch),
-        grams: 1500,
+        amount: const EntryAmount.grams(1500),
         diaryDay: '2026-11-27',
         loggedAt: now,
       );

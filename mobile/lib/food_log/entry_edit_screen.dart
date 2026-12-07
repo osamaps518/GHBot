@@ -64,7 +64,9 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     setState(() => _saving = true);
     final database = widget.database;
     await database.transaction(() async {
-      if (grams != _entry.grams) await database.changeGrams(_entry.id, grams);
+      if (grams != _entry.grams) {
+        await database.changeAmount(_entry.id, EntryAmount.grams(grams));
+      }
       if (_day != _entry.diaryDay) await database.moveEntry(_entry.id, _day);
     });
     if (mounted && ModalRoute.of(context)!.isCurrent) Navigator.pop(context);

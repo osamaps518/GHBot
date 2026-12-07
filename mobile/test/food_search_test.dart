@@ -8,6 +8,7 @@ import 'package:ghbot/auth/auth_session.dart';
 import 'package:ghbot/core/api_client.dart';
 import 'package:ghbot/core/database.dart';
 import 'package:ghbot/core/theme.dart';
+import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/foods/food_search_screen.dart';
@@ -163,7 +164,7 @@ void main() {
       await database.logEntry(
         food: Food.fromJson(food),
         meal: const DiaryMeal(Meal.lunch),
-        grams: grams,
+        amount: EntryAmount.grams(grams),
         diaryDay: '2026-11-23',
         loggedAt: noon.add(Duration(minutes: minutes)),
       );

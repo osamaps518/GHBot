@@ -14,6 +14,7 @@ import 'package:ghbot/auth/auth_session.dart';
 import 'package:ghbot/core/api_client.dart';
 import 'package:ghbot/core/database.dart';
 import 'package:ghbot/core/sync_runner.dart';
+import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/foods/foods_api.dart';
@@ -77,7 +78,7 @@ void main() {
     await database.logEntry(
       food: Food.fromJson(riceJson),
       meal: const DiaryMeal(Meal.lunch),
-      grams: grams,
+      amount: EntryAmount.grams(grams),
       diaryDay: '2026-11-23',
       loggedAt: DateTime.utc(2026, 11, 23, 10),
     );
@@ -124,7 +125,7 @@ void main() {
     final sending = runner.run();
     await pumpEventQueue();
 
-    await database.changeGrams(id, 2000);
+    await database.changeAmount(id, const EntryAmount.grams(2000));
     backend.holdSave!.complete();
     await sending;
 
@@ -159,7 +160,7 @@ void main() {
       final sending = runner.run();
       await pumpEventQueue();
 
-      await database.changeGrams(id, 2000);
+      await database.changeAmount(id, const EntryAmount.grams(2000));
       backend.holdSave!.complete();
       await sending;
 
@@ -189,7 +190,7 @@ void main() {
       expect(await database.unsentEntries(), isEmpty);
 
       backend.intercept = null;
-      await database.changeGrams(id, 2000);
+      await database.changeAmount(id, const EntryAmount.grams(2000));
       await runner.run();
 
       expect(backend.entries[id], containsPair('grams', 200.0));
@@ -337,7 +338,7 @@ void main() {
     final first = runner.run();
     await pumpEventQueue();
 
-    await database.changeGrams(id, 2000);
+    await database.changeAmount(id, const EntryAmount.grams(2000));
     final second = runner.run();
     final third = runner.run();
     await pumpEventQueue();
@@ -428,7 +429,7 @@ void main() {
       final sending = runner.run();
       await pumpEventQueue();
 
-      await database.changeGrams(id, 2000);
+      await database.changeAmount(id, const EntryAmount.grams(2000));
       backend.holdSave!.complete();
       await sending;
 
@@ -507,7 +508,7 @@ void main() {
     test("a pull doesn't overwrite a change the phone hasn't sent", () async {
       await changeDuringPull(
         (id) => {..._rice150Json(id), 'revision': 3, 'grams': 200.0},
-        (id) => database.changeGrams(id, 2500),
+        (id) => database.changeAmount(id, const EntryAmount.grams(2500)),
       );
 
       final entry =
@@ -549,7 +550,7 @@ void main() {
         'not sent yet', () async {
       await changeDuringPull(
         (id) => {..._rice150Json(id), 'deleted': true},
-        (id) => database.changeGrams(id, 2500),
+        (id) => database.changeAmount(id, const EntryAmount.grams(2500)),
       );
 
       expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
@@ -770,8 +771,8 @@ void main() {
       );
       await otherRunner.run();
 
-      await database.changeGrams(id, 2000);
-      await otherDatabase.changeGrams(id, 2500);
+      await database.changeAmount(id, const EntryAmount.grams(2000));
+      await otherDatabase.changeAmount(id, const EntryAmount.grams(2500));
       await runner.run();
       await otherRunner.run();
 
@@ -1027,7 +1028,7 @@ void main() {
       await database.logEntry(
         food: food,
         meal: const DiaryMeal(Meal.lunch),
-        grams: 500,
+        amount: const EntryAmount.grams(500),
         diaryDay: '2026-11-23',
         loggedAt: DateTime.utc(2026, 11, 23, 10),
       );

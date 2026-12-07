@@ -290,7 +290,7 @@ class AppDatabase extends _$AppDatabase {
     ];
   }
 
-  /// Logs [grams] (in tenths) of [food] into [meal] on [diaryDay]
+  /// Logs [amount] of [food] into [meal] on [diaryDay]
   /// (`YYYY-MM-DD`), with totals calculated on the phone (decision 33), and
   /// keeps the food for offline search. Both or neither are saved.
   ///
@@ -301,12 +301,12 @@ class AppDatabase extends _$AppDatabase {
   Future<void> logEntry({
     required Food food,
     required DiaryMeal meal,
-    required int grams,
+    required EntryAmount amount,
     required String diaryDay,
     required DateTime loggedAt,
   }) => transaction(() async {
-    final totals = entryTotals(food.per100g, grams);
-    _checkForServer(meal.meal, meal.name, grams, food.per100g, totals);
+    final totals = entryTotals(food.per100g, amount.grams);
+    _checkForServer(meal.meal, meal.name, amount, food.per100g, totals);
     await storeFood(food);
     await into(foodLogEntryTable).insert(
       FoodLogEntryTableCompanion.insert(
@@ -315,7 +315,10 @@ class AppDatabase extends _$AppDatabase {
         meal: meal.meal,
         mealName: Value(meal.name),
         diaryDay: diaryDay,
-        grams: grams,
+        grams: amount.grams,
+        unit: Value(amount.unit),
+        unitCount: Value(amount.count),
+        unitGrams: Value(amount.unitGrams),
         caloriesPer100g: food.per100g.calories,
         proteinPer100g: food.per100g.protein,
         carbsPer100g: food.per100g.carbs,
@@ -329,34 +332,46 @@ class AppDatabase extends _$AppDatabase {
     );
   });
 
-  /// Changes an entry's grams (in tenths). The totals are calculated from
-  /// the entry's own values per 100 g, not its food's current ones
-  /// (decisions 21 and 30). The change raises the revision and
-  /// clears a refusal, so the entry is sent again. Throws an
-  /// [ArgumentError] and changes nothing when the server would refuse it.
-  /// An entry sync removed meanwhile, because the server deleted it, stays
-  /// removed.
-  Future<void> changeGrams(String entryId, int grams) => transaction(() async {
-    final entry = await (select(
-      foodLogEntryTable,
-    )..where((row) => row.id.equals(entryId))).getSingleOrNull();
-    if (entry == null) return;
-    final totals = entryTotals(entry.per100g, grams);
-    _checkForServer(entry.meal, entry.mealName, grams, entry.per100g, totals);
-    await (update(
-      foodLogEntryTable,
-    )..where((row) => row.id.equals(entryId))).write(
-      FoodLogEntryTableCompanion(
-        grams: Value(grams),
-        calories: Value(totals.calories),
-        protein: Value(totals.protein),
-        carbs: Value(totals.carbs),
-        fat: Value(totals.fat),
-        revision: Value(entry.revision + 1),
-        refused: const Value(false),
-      ),
-    );
-  });
+  /// Changes an entry's amount to [amount], which sets its grams and its
+  /// unit fields, none for grams. The caller picks the grams per unit: the
+  /// entry's own to change the count, the food's current one to change the
+  /// unit. The totals are calculated from the entry's own values per 100 g,
+  /// not its food's current ones (decisions 21 and 30). The change raises
+  /// the revision and clears a refusal, so the entry is sent again. Throws
+  /// an [ArgumentError] and changes nothing when the server would refuse
+  /// it. An entry sync removed meanwhile, because the server deleted it,
+  /// stays removed.
+  Future<void> changeAmount(String entryId, EntryAmount amount) =>
+      transaction(() async {
+        final entry = await (select(
+          foodLogEntryTable,
+        )..where((row) => row.id.equals(entryId))).getSingleOrNull();
+        if (entry == null) return;
+        final totals = entryTotals(entry.per100g, amount.grams);
+        _checkForServer(
+          entry.meal,
+          entry.mealName,
+          amount,
+          entry.per100g,
+          totals,
+        );
+        await (update(
+          foodLogEntryTable,
+        )..where((row) => row.id.equals(entryId))).write(
+          FoodLogEntryTableCompanion(
+            grams: Value(amount.grams),
+            unit: Value(amount.unit),
+            unitCount: Value(amount.count),
+            unitGrams: Value(amount.unitGrams),
+            calories: Value(totals.calories),
+            protein: Value(totals.protein),
+            carbs: Value(totals.carbs),
+            fat: Value(totals.fat),
+            revision: Value(entry.revision + 1),
+            refused: const Value(false),
+          ),
+        );
+      });
 
   /// Marks an entry deleted and raises its revision; the diary hides it.
   /// The row stays until the server confirms the delete. Like a change, it
@@ -441,14 +456,14 @@ class AppDatabase extends _$AppDatabase {
   void _checkForServer(
     Meal meal,
     String? mealName,
-    int grams,
+    EntryAmount amount,
     Nutrients per100g,
     Nutrients totals,
   ) {
     if (!passesServerChecks(
       meal: meal,
       mealName: mealName,
-      amount: EntryAmount.grams(grams),
+      amount: amount,
       per100g: per100g,
       totals: totals,
     )) {

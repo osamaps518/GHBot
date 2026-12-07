@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghbot/core/database.dart';
+import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/profiles/profile.dart';
@@ -108,7 +109,7 @@ void main() {
       database.logEntry(
         food: tooRich,
         meal: const DiaryMeal(Meal.lunch),
-        grams: 1000,
+        amount: const EntryAmount.grams(1000),
         diaryDay: '2026-11-23',
         loggedAt: DateTime.utc(2026, 11, 23, 12),
       ),
@@ -129,7 +130,7 @@ void main() {
     await database.logEntry(
       food: rice,
       meal: const DiaryMeal(Meal.lunch),
-      grams: 1500,
+      amount: const EntryAmount.grams(1500),
       diaryDay: '2026-11-23',
       loggedAt: DateTime(2026, 11, 23, 12),
     );
@@ -143,7 +144,7 @@ void main() {
     );
     final logged = (await database.watchDiaryDay('2026-11-23').first).single;
 
-    await database.changeGrams(logged.entry.id, 2005);
+    await database.changeAmount(logged.entry.id, const EntryAmount.grams(2005));
 
     final changed = (await database.watchDiaryDay('2026-11-23').first).single;
     expect(changed.entry.grams, 2005);
@@ -164,7 +165,7 @@ void main() {
         per100g: Nutrients(calories: 1300, protein: 27, carbs: 282, fat: 3),
       ),
       meal: const DiaryMeal(Meal.lunch),
-      grams: 1500,
+      amount: const EntryAmount.grams(1500),
       diaryDay: '2026-11-23',
       loggedAt: DateTime(2026, 11, 23, 12),
     );
@@ -186,7 +187,7 @@ void main() {
         per100g: Nutrients(calories: 1300, protein: 27, carbs: 282, fat: 3),
       ),
       meal: const DiaryMeal(Meal.lunch),
-      grams: 1500,
+      amount: const EntryAmount.grams(1500),
       diaryDay: '2026-11-23',
       loggedAt: DateTime(2026, 11, 23, 12),
     );
@@ -198,7 +199,7 @@ void main() {
         per100g: Nutrients(calories: 8840, protein: 0, carbs: 0, fat: 1000),
       ),
       meal: const DiaryMeal(Meal.extra, 'Pre-workout'),
-      grams: 123,
+      amount: const EntryAmount.grams(123),
       diaryDay: '2026-11-22',
       loggedAt: DateTime(2026, 11, 22, 12),
     );
@@ -260,5 +261,72 @@ void main() {
     final changed = (await database.searchStoredFoods('milk')).single;
     expect(changed.units, {'cup': 250000});
     expect(changed.density, isNull);
+  });
+
+  group('an amount in a unit', () {
+    const milk = Food(
+      id: 'milk',
+      nameAr: null,
+      nameEn: 'Milk',
+      per100g: Nutrients(calories: 610, protein: 33, carbs: 48, fat: 33),
+      units: {'cup': 245000},
+      density: 1031,
+    );
+
+    Future<FoodLogEntry> logged() async =>
+        (await database.watchDiaryDay('2026-11-23').first).single.entry;
+
+    Future<void> log(EntryAmount amount) => database.logEntry(
+      food: milk,
+      meal: const DiaryMeal(Meal.lunch),
+      amount: amount,
+      diaryDay: '2026-11-23',
+      loggedAt: DateTime.utc(2026, 11, 23, 12),
+    );
+
+    test('is saved with its unit, count and grams per unit, and the totals '
+        'follow its grams', () async {
+      await log(EntryAmount.unit('cup', 200, 245000));
+
+      final entry = await logged();
+      expect(
+        [entry.grams, entry.unit, entry.unitCount, entry.unitGrams],
+        [4900, 'cup', 200, 245000],
+      );
+      expect(entry.totals.calories, 2989);
+    });
+
+    test('that the server would refuse is not saved', () async {
+      await expectLater(
+        log(EntryAmount.unit(mlUnit, 1, 998)),
+        throwsArgumentError,
+      );
+
+      expect(await database.watchDiaryDay('2026-11-23').first, isEmpty);
+    });
+
+    test("changed to a count keeps the amount the caller gives, the entry's "
+        'own grams per unit, and changed to grams clears the unit', () async {
+      await log(EntryAmount.unit('cup', 200, 245000));
+      final id = (await logged()).id;
+
+      await database.changeAmount(id, EntryAmount.unit('cup', 300, 245000));
+
+      var entry = await logged();
+      expect(
+        [entry.grams, entry.unit, entry.unitCount, entry.unitGrams],
+        [7350, 'cup', 300, 245000],
+      );
+      expect(entry.revision, 2);
+
+      await database.changeAmount(id, const EntryAmount.grams(1500));
+
+      entry = await logged();
+      expect(
+        [entry.grams, entry.unit, entry.unitCount, entry.unitGrams],
+        [1500, null, null, null],
+      );
+      expect(entry.revision, 3);
+    });
   });
 }
