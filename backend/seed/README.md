@@ -43,7 +43,7 @@ Vegetable piece weights use U.S. sizes (a cucumber is 301 g). See #107.
 
 ## regional.csv
 
-The 81 regional dishes are drafts until an expert advisor approves them in the
+The regional dishes are drafts until an expert advisor approves them in the
 app ([#79](https://github.com/osamaps518/GHBot/issues/79)).
 
 - Hoteit et al. (2021), *F1000Research* 10:12 (Lebanese University / WHO).
@@ -55,7 +55,7 @@ app ([#79](https://github.com/osamaps518/GHBot/issues/79)).
 - USDA FoodData Central survey foods (FNDDS 2021–2023, October 31, 2024 release).
 - Dishes calculated from cookbook recipes use USDA SR Legacy ingredient values.
 
-See [regional_sources/](regional_sources/) for each dish’s source, recipe
+See [regional_sources/](regional_sources/) for each dish's source, recipe
 credits, and the ingredients and assumptions used in the calculations.
 
 ## open_food_facts.csv
