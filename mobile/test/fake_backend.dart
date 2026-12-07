@@ -45,6 +45,8 @@ const riceJson = {
   'protein': 2.7,
   'carbs': 28.2,
   'fat': 0.3,
+  'units': <String, Object?>{},
+  'density': null,
   'barcode': null,
   'own': false,
   'revision': 0,
@@ -59,6 +61,8 @@ const oilJson = {
   'protein': 0.0,
   'carbs': 0.0,
   'fat': 100.0,
+  'units': <String, Object?>{},
+  'density': null,
   'barcode': null,
   'own': false,
   'revision': 0,
@@ -332,7 +336,13 @@ class FakeBackend {
         (stored['revision'] as int) >= (sent['revision'] as int)) {
       return _json(stored);
     }
-    ownFoods[id] = {'id': id, ...sent, 'own': true};
+    ownFoods[id] = {
+      'id': id,
+      ...sent,
+      'units': <String, Object?>{},
+      'density': null,
+      'own': true,
+    };
     _foodTicks[id] = ++_clock;
     return _json(ownFoods[id], stored == null ? 201 : 200);
   }

@@ -597,6 +597,23 @@ void main() {
       expect(logged.entry.totals.calories, 1950);
     });
 
+    test('a pulled food keeps its units and density on the phone', () async {
+      await logRice();
+      await runner.run();
+      backend.changeFood({
+        ...riceJson,
+        'units': {'cup': 158.0, 'piece': 12.0},
+        'density': 1.031,
+      });
+
+      await runner.run();
+
+      final food =
+          (await database.watchDiaryDay('2026-11-23').first).single.food;
+      expect(food.orderedUnits, [('piece', 12000), ('cup', 158000)]);
+      expect(food.density, 1031);
+    });
+
     test('an entry pulled with a food the phone lacks shows in the diary, '
         "though the food didn't change", () async {
       await logRice();
@@ -819,6 +836,8 @@ void main() {
       'protein': 5.6,
       'carbs': 64.0,
       'fat': 18.2,
+      'units': <String, Object?>{},
+      'density': null,
       'barcode': '6251003451205',
       'own': true,
     };

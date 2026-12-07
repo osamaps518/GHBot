@@ -80,6 +80,8 @@ const _yogurtJson = {
   'protein': 3.5,
   'carbs': 4.7,
   'fat': 3.3,
+  'units': <String, Object?>{},
+  'density': null,
   'barcode': null,
   'own': false,
   'revision': 0,

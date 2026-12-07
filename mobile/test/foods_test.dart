@@ -17,7 +17,45 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 Food _food(String id, String? nameAr, String? nameEn) =>
     Food(id: id, nameAr: nameAr, nameEn: nameEn, per100g: Nutrients.zero);
 
+Map<String, Object?> _milkJson({
+  Map<String, Object?> units = const {},
+  Object? density,
+}) => {
+  'id': 'milk',
+  'name_ar': 'حليب',
+  'name_en': 'Milk',
+  'calories': 61.0,
+  'protein': 3.3,
+  'carbs': 4.8,
+  'fat': 3.3,
+  'units': units,
+  'density': density,
+  'barcode': null,
+  'own': false,
+  'revision': 0,
+};
+
 void main() {
+  test('units and density from the API become thousandths, units in the '
+      "app's order, and codes the app has no name for are dropped", () {
+    final food = Food.fromJson(
+      _milkJson(
+        units: {'cup': 245.0, 'spoon': 5, 'piece': 123.0, 'glass': 0.0},
+        density: 1.031,
+      ),
+    );
+
+    expect(food.units, {'cup': 245000, 'piece': 123000});
+    expect(food.orderedUnits, [('piece', 123000), ('cup', 245000)]);
+    expect(food.density, 1031);
+  });
+
+  test('a food with no density, or one that is 0, has none', () {
+    expect(Food.fromJson(_milkJson()).density, isNull);
+    expect(Food.fromJson(_milkJson(density: 0.0)).density, isNull);
+    expect(Food.fromJson(_milkJson()).units, isEmpty);
+  });
+
   test('values from the API become tenths, rounded, not truncated', () {
     final food = Food.fromJson({
       'id': 'rice',
@@ -27,6 +65,8 @@ void main() {
       'protein': 2.7,
       'carbs': 28.2,
       'fat': 0.3,
+      'units': <String, Object?>{},
+      'density': null,
       'barcode': null,
       'own': false,
       'revision': 0,
@@ -63,6 +103,8 @@ void main() {
             'protein': 2.7,
             'carbs': 28.2,
             'fat': 0.3,
+            'units': <String, Object?>{},
+            'density': null,
             'barcode': null,
             'own': false,
             'revision': 0,
@@ -93,6 +135,8 @@ void main() {
       'protein': 5.6,
       'carbs': 64.0,
       'fat': 18.2,
+      'units': <String, Object?>{},
+      'density': null,
       'barcode': '6251003451205',
       'own': true,
       'revision': 3,
