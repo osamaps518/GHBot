@@ -919,6 +919,40 @@ void main() {
       expect(find.text('1 cup = 245 g'), findsOneWidget);
     });
 
+    testWidgets('a count the server accepts through a light unit reopens, '
+        'and moving only its day keeps it', (tester) async {
+      final database = await _pumpDiary(tester);
+      await database.logEntry(
+        food: Food.fromJson({...riceJson, 'name_en': 'Fog', 'density': 0.001}),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: EntryAmount.unit(mlUnit, 100000000, 1),
+        diaryDay: diaryDayOf(DateTime.now()),
+        loggedAt: DateTime.now(),
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Fog'));
+      expect(find.text('1000000'), findsOneWidget);
+
+      await tester.tap(find.text(_dateText(_today())));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.widgetWithText(ListTile, english.yesterday),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await save(tester);
+
+      final entry = (await database.unsentEntries()).single;
+      expect(entry.diaryDay, _daysAgo(1));
+      expect(
+        (entry.grams, entry.unit, entry.unitCount, entry.unitGrams),
+        (10000, mlUnit, 100000000, 1),
+      );
+      expect(entry.totals.calories, 13000);
+    });
+
     testWidgets('changing only the day keeps the amount in its unit', (
       tester,
     ) async {

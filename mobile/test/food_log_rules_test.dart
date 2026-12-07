@@ -516,6 +516,27 @@ void main() {
       ('0.01 ml, which is 0 g', '0.01', mlUnit, 998, null),
       ('1.255 cups', '1.255', 'cup', 245000, null),
       ('5001 g', '5001', null, null, null),
+      (
+        '1000000 ml at 0.001 g/ml',
+        '1000000',
+        mlUnit,
+        1,
+        EntryAmount.unit(mlUnit, 100000000, 1),
+      ),
+      (
+        '5000049.99 ml at 0.001 g/ml, the last that rounds to 5000 g',
+        '5000049.99',
+        mlUnit,
+        1,
+        EntryAmount.unit(mlUnit, 500004999, 1),
+      ),
+      (
+        '5000050 ml at 0.001 g/ml, the first that rounds above',
+        '5000050',
+        mlUnit,
+        1,
+        null,
+      ),
     ]) {
       test('$name gives ${amount == null ? 'nothing' : 'its amount'}', () {
         expect(parseAmount(typed, unit: unit, unitGrams: unitGrams), amount);

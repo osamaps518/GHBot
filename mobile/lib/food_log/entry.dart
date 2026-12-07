@@ -85,7 +85,7 @@ int gramsOf(int count, int unitGrams) => (count * unitGrams + 5000) ~/ 10000;
 /// A typed count of units in hundredths, or null unless it is greater than 0
 /// and has at most 2 decimals: the server's rules.
 int? parseCount(String typed) {
-  final match = RegExp(r'^(\d{1,6})(?:\.(\d{1,2})?0*)?$')
+  final match = RegExp(r'^(\d{1,7})(?:\.(\d{1,2})?0*)?$')
       .firstMatch(westernNumberText(typed));
   if (match == null) return null;
   final decimals = (match[2] ?? '').padRight(2, '0');
