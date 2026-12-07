@@ -96,7 +96,8 @@ class AmountInputController extends ChangeNotifier {
   }
 }
 
-/// The unit choices as chips under "Unit"; the chosen one is filled.
+/// The unit choices as chips under "Unit"; the chosen one is filled. Builds
+/// from [input] as it is now, so the screen rebuilds it on every change.
 class UnitChips extends StatelessWidget {
   const UnitChips({super.key, required this.input});
 
@@ -105,39 +106,37 @@ class UnitChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return ListenableBuilder(
-      listenable: input,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 8,
-        children: [
-          Text(l10n.unit, style: Theme.of(context).textTheme.titleSmall),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final choice in input.units)
-                ChoiceChip(
-                  label: Text(switch (choice.unit) {
-                    null => l10n.unitGramsChip,
-                    mlUnit => l10n.unitMlChip,
-                    final code => l10n.unitName(code, 1),
-                  }),
-                  selected: choice == input.chosen,
-                  onSelected: (_) {
-                    if (choice != input.chosen) input.choose(choice);
-                  },
-                ),
-            ],
-          ),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text(l10n.unit, style: Theme.of(context).textTheme.titleSmall),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final choice in input.units)
+              ChoiceChip(
+                label: Text(switch (choice.unit) {
+                  null => l10n.unitGramsChip,
+                  mlUnit => l10n.unitMlChip,
+                  final code => l10n.unitName(code, 1),
+                }),
+                selected: choice == input.chosen,
+                onSelected: (_) {
+                  if (choice != input.chosen) input.choose(choice);
+                },
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
 
 /// The amount field between the − and + buttons, with the unit's name after
-/// the number. [showError] shows the rule the typed amount breaks; a count's
+/// the number. Builds from [input] as it is now, so the screen rebuilds it
+/// on every change. [showError] shows the rule the typed amount breaks; a count's
 /// rule is long, so it wraps under the buttons as well as the field, which
 /// only turns red.
 class AmountField extends StatelessWidget {
@@ -174,82 +173,77 @@ class AmountField extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    return ListenableBuilder(
-      listenable: input,
-      builder: (context, _) {
-        final unit = input.chosen.unit;
-        final count = parseCount(input.text.text) ?? 100;
-        final hint = _hint(l10n);
-        return Column(
+    final unit = input.chosen.unit;
+    final count = parseCount(input.text.text) ?? 100;
+    final hint = _hint(l10n);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Text(l10n.amount, style: theme.textTheme.titleSmall),
+        Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 6,
+          spacing: 10,
           children: [
-            Text(l10n.amount, style: theme.textTheme.titleSmall),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 10,
-              children: [
-                IconButton(
-                  tooltip: l10n.less,
-                  style: stepButtonStyle(theme),
-                  icon: const Icon(Icons.remove),
-                  onPressed: input.step(-1),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 6,
-                    children: [
-                      TextField(
-                        controller: input.text,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall!.copyWith(
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                        decoration: InputDecoration(
-                          suffixText: unit == null
-                              ? l10n.gramsUnit
-                              : l10n.unitName(unit, count / 100),
-                          suffixStyle: theme.textTheme.bodyLarge!.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          errorText: showError
-                              ? (unit == null ? l10n.errorGrams : '')
-                              : null,
-                        ),
-                      ),
-                      if (hint != null && !showError)
-                        Text(
-                          hint,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall!.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.more,
-                  style: stepButtonStyle(theme),
-                  icon: const Icon(Icons.add),
-                  onPressed: input.step(1),
-                ),
-              ],
+            IconButton(
+              tooltip: l10n.less,
+              style: stepButtonStyle(theme),
+              icon: const Icon(Icons.remove),
+              onPressed: input.step(-1),
             ),
-            if (showError && unit != null)
-              Text(
-                l10n.errorCount,
-                style: theme.textTheme.bodySmall!.copyWith(
-                  color: theme.colorScheme.error,
-                ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 6,
+                children: [
+                  TextField(
+                    controller: input.text,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall!.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    decoration: InputDecoration(
+                      suffixText: unit == null
+                          ? l10n.gramsUnit
+                          : l10n.unitName(unit, count / 100),
+                      suffixStyle: theme.textTheme.bodyLarge!.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      errorText: showError
+                          ? (unit == null ? l10n.errorGrams : '')
+                          : null,
+                    ),
+                  ),
+                  if (hint != null && !showError)
+                    Text(
+                      hint,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall!.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
               ),
+            ),
+            IconButton(
+              tooltip: l10n.more,
+              style: stepButtonStyle(theme),
+              icon: const Icon(Icons.add),
+              onPressed: input.step(1),
+            ),
           ],
-        );
-      },
+        ),
+        if (showError && unit != null)
+          Text(
+            l10n.errorCount,
+            style: theme.textTheme.bodySmall!.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+      ],
     );
   }
 }
