@@ -31,7 +31,7 @@ rows in the table. CSV changes should be reviewed in a pull request.
 
 ## usda.csv
 
-Contains 464 generic foods from [USDA FoodData Central](https://fdc.nal.usda.gov/),
+Contains generic foods from [USDA FoodData Central](https://fdc.nal.usda.gov/),
 [SR Legacy, April 2018 release](https://fdc.nal.usda.gov/download-datasets/).
 USDA publishes these data under
 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
