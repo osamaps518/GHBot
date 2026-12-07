@@ -605,6 +605,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unit => 'Unit';
 
   @override
+  String unitWeightHint(String unit, String grams) {
+    return '1 $unit = $grams g';
+  }
+
+  @override
+  String mlWeightHint(String ml, String grams) {
+    return '$ml ml ≈ $grams g';
+  }
+
+  @override
   String get less => 'Less';
 
   @override

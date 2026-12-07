@@ -378,6 +378,34 @@
   "@unit": {
     "description": "Over the unit chips on the amount step."
   },
+  "unitWeightHint": "1 {unit} = {grams} غ",
+  "@unitWeightHint": {
+    "description": "Under the amount field: what one of the unit weighs, as in '1 كوب = 245 غ'.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "description": "The unit's name."
+      },
+      "grams": {
+        "type": "String",
+        "description": "Grams per unit, with Western digits and at most 1 decimal."
+      }
+    }
+  },
+  "mlWeightHint": "{ml} مل ≈ {grams} غ",
+  "@mlWeightHint": {
+    "description": "Under the amount field in millilitres: what the typed millilitres weigh, as in '250 مل ≈ 258 غ'.",
+    "placeholders": {
+      "ml": {
+        "type": "String",
+        "description": "The millilitres typed, with Western digits."
+      },
+      "grams": {
+        "type": "String",
+        "description": "Their weight in whole grams, with Western digits."
+      }
+    }
+  },
   "less": "أقل",
   "@less": {
     "description": "The − button: half a unit, 10 g or 10 ml less."

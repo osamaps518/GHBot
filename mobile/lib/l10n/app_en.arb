@@ -99,6 +99,8 @@
   "caloriesPer100g": "{calories} kcal per 100 g",
   "amount": "Amount",
   "unit": "Unit",
+  "unitWeightHint": "1 {unit} = {grams} g",
+  "mlWeightHint": "{ml} ml ≈ {grams} g",
   "less": "Less",
   "more": "More",
   "meal": "Meal",

@@ -142,6 +142,29 @@ class AmountField extends StatelessWidget {
   final AmountInputController input;
   final bool showError;
 
+  /// Under the field: what one of a unit weighs, "1 cup = 245 g", or what
+  /// the typed millilitres weigh, "250 ml ≈ 258 g", rounded to whole grams.
+  /// Nothing for grams, or for millilitres the server would refuse, or while
+  /// the field shows its error.
+  String? _hint(AppLocalizations l10n) {
+    final unit = input.chosen.unit;
+    if (unit == null) return null;
+    if (unit == mlUnit) {
+      final amount = input.amount;
+      return amount == null
+          ? null
+          : l10n.mlWeightHint(
+              formatHundredths(amount.count!),
+              '${roundTenths(amount.grams)}',
+            );
+    }
+    final unitGrams = input.chosen.unitGrams!;
+    return l10n.unitWeightHint(
+      l10n.unitName(unit, 1),
+      formatTenths((unitGrams + 50) ~/ 100),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -151,6 +174,7 @@ class AmountField extends StatelessWidget {
       builder: (context, _) {
         final unit = input.chosen.unit;
         final count = parseCount(input.text.text) ?? 100;
+        final hint = _hint(l10n);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 6,
@@ -167,26 +191,42 @@ class AmountField extends StatelessWidget {
                   onPressed: input.step(-1),
                 ),
                 Expanded(
-                  child: TextField(
-                    controller: input.text,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall!.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                    decoration: InputDecoration(
-                      suffixText: unit == null
-                          ? l10n.gramsUnit
-                          : l10n.unitName(unit, count / 100),
-                      suffixStyle: theme.textTheme.bodyLarge!.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [
+                      TextField(
+                        controller: input.text,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.headlineSmall!.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                        decoration: InputDecoration(
+                          suffixText: unit == null
+                              ? l10n.gramsUnit
+                              : l10n.unitName(unit, count / 100),
+                          suffixStyle: theme.textTheme.bodyLarge!.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          errorText: showError
+                              ? (unit == null
+                                    ? l10n.errorGrams
+                                    : l10n.errorCount)
+                              : null,
+                        ),
                       ),
-                      errorText: showError
-                          ? (unit == null ? l10n.errorGrams : l10n.errorCount)
-                          : null,
-                    ),
+                      if (hint != null && !showError)
+                        Text(
+                          hint,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall!.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 IconButton(

@@ -279,7 +279,27 @@ void main() {
     );
   });
 
-  testWidgets('a count the server would refuse shows the count error and '
+  testWidgets('under the field, a unit says what one weighs and ml says what '
+      'the typed ml weigh; grams say nothing', (tester) async {
+    await _pumpAmount(tester, _memoryDatabase(), food: _milk);
+    expect(find.textContaining('='), findsNothing);
+    expect(find.textContaining('≈'), findsNothing);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'cup'));
+    await tester.pump();
+    expect(find.text('1 cup = 245 g'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'millilitres'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '250');
+    await tester.pump();
+    expect(find.text('250 ml ≈ 258 g'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '2.5');
+    await tester.pump();
+    expect(find.text('2.5 ml ≈ 3 g'), findsOneWidget);
+  });
+
+  testWidgets('a count the server would refuse shows the count error and'
       'saves nothing; + stops at the 5000 g limit', (tester) async {
     final database = _memoryDatabase();
     final closedWith = await _pumpAmount(

@@ -692,6 +692,18 @@ abstract class AppLocalizations {
   /// **'الوحدة'**
   String get unit;
 
+  /// Under the amount field: what one of the unit weighs, as in '1 كوب = 245 غ'.
+  ///
+  /// In ar, this message translates to:
+  /// **'1 {unit} = {grams} غ'**
+  String unitWeightHint(String unit, String grams);
+
+  /// Under the amount field in millilitres: what the typed millilitres weigh, as in '250 مل ≈ 258 غ'.
+  ///
+  /// In ar, this message translates to:
+  /// **'{ml} مل ≈ {grams} غ'**
+  String mlWeightHint(String ml, String grams);
+
   /// The − button: half a unit, 10 g or 10 ml less.
   ///
   /// In ar, this message translates to:
