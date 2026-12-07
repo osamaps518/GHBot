@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import 'food.dart';
@@ -18,6 +20,13 @@ class FoodTable extends Table {
   IntColumn get carbsPer100g => integer().named('carbs_per_100g')();
   IntColumn get fatPer100g => integer().named('fat_per_100g')();
 
+  /// Grams per unit in thousandths, by unit code, as JSON: `{"cup":245000}`.
+  TextColumn get units =>
+      text().map(const UnitsConverter()).withDefault(const Constant('{}'))();
+
+  /// Grams per millilitre in thousandths, or null.
+  IntColumn get density => integer().nullable()();
+
   /// The trainee's own food, which only they see (#65).
   BoolColumn get own => boolean().withDefault(const Constant(false))();
   TextColumn get barcode => text().nullable()();
@@ -34,4 +43,16 @@ class FoodTable extends Table {
 
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// Stores a food's units as JSON text.
+class UnitsConverter extends TypeConverter<Map<String, int>, String> {
+  const UnitsConverter();
+
+  @override
+  Map<String, int> fromSql(String fromDb) =>
+      (jsonDecode(fromDb) as Map<String, Object?>).cast<String, int>();
+
+  @override
+  String toSql(Map<String, int> value) => jsonEncode(value);
 }

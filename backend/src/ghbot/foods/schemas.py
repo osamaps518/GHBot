@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Self
 from uuid import UUID
 
@@ -7,9 +7,37 @@ from pydantic import (
     Field,
     PlainSerializer,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
+UNIT_CODES = (
+    "piece",
+    "piece_small",
+    "piece_medium",
+    "piece_large",
+    "slice",
+    "cup",
+    "glass",
+    "small_cup",
+    "tablespoon",
+    "teaspoon",
+    "serving",
+    "plate",
+    "bowl",
+    "ladle",
+    "loaf",
+    "sandwich",
+    "skewer",
+    "handful",
+    "scoop",
+    "bar",
+    "packet",
+    "can",
+    "bottle",
+    "clove",
+    "bunch",
+)
 FoodName = Annotated[
     str, StringConstraints(min_length=1, max_length=80, pattern=r"^[^\x00]*$")
 ]
@@ -58,6 +86,17 @@ class FoodResponse(BaseModel):
     protein: float
     carbs: float
     fat: float
+    units: dict[str, float]
+    density: float | None
     barcode: str | None
     own: bool
     revision: int
+
+    @field_validator("units")
+    @classmethod
+    def round_units(cls, units: dict[str, float]) -> dict[str, float]:
+        """Round each unit's weight to tenths of a gram, half up (decision 30)."""
+        return {
+            code: float(Decimal(str(value)).quantize(Decimal("0.1"), ROUND_HALF_UP))
+            for code, value in units.items()
+        }

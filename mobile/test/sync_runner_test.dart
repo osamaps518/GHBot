@@ -14,6 +14,7 @@ import 'package:ghbot/auth/auth_session.dart';
 import 'package:ghbot/core/api_client.dart';
 import 'package:ghbot/core/database.dart';
 import 'package:ghbot/core/sync_runner.dart';
+import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/foods/foods_api.dart';
@@ -34,9 +35,28 @@ Map<String, Object?> _rice150Json(String id) => {
   'meal_name': null,
   'diary_day': '2026-11-23',
   'grams': 150.0,
+  'unit': null,
+  'unit_count': null,
+  'unit_grams': null,
   'logged_at': '2026-11-23T10:00:00.000Z',
   'per_100g': {'calories': 130.0, 'protein': 2.7, 'carbs': 28.2, 'fat': 0.3},
   'totals': {'calories': 195.0, 'protein': 4.1, 'carbs': 42.3, 'fat': 0.5},
+};
+
+/// Milk with cups and a density, as `GET /foods` sends it.
+const _milkJson = {
+  'id': 'milk',
+  'name_ar': 'حليب',
+  'name_en': 'Milk',
+  'calories': 61.0,
+  'protein': 3.3,
+  'carbs': 4.8,
+  'fat': 3.3,
+  'units': {'cup': 245.0},
+  'density': 1.031,
+  'barcode': null,
+  'own': false,
+  'revision': 0,
 };
 
 void main() {
@@ -77,7 +97,7 @@ void main() {
     await database.logEntry(
       food: Food.fromJson(riceJson),
       meal: const DiaryMeal(Meal.lunch),
-      grams: grams,
+      amount: EntryAmount.grams(grams),
       diaryDay: '2026-11-23',
       loggedAt: DateTime.utc(2026, 11, 23, 10),
     );
@@ -102,6 +122,92 @@ void main() {
     expect(backend.entryRequests, hasLength(2));
   });
 
+  group('an entry in a unit', () {
+    Future<String> logMilk(EntryAmount amount) async {
+      backend.foods = [...backend.foods, _milkJson];
+      await database.logEntry(
+        food: Food.fromJson(_milkJson),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: amount,
+        diaryDay: '2026-11-23',
+        loggedAt: DateTime.utc(2026, 11, 23, 10),
+      );
+      return (await database.unsentEntries()).last.id;
+    }
+
+    test('is sent with its unit, count and grams per unit as plain numbers, '
+        'and an entry in grams with nulls', () async {
+      final cups = await logMilk(EntryAmount.unit('cup', 200, 245000));
+      final ml = await logMilk(EntryAmount.unit(mlUnit, 25000, 1031));
+      final grams = await logMilk(const EntryAmount.grams(1000));
+
+      await runner.run();
+
+      Map<String, Object?> sentUnit(String id) => {
+        for (final key in ['grams', 'unit', 'unit_count', 'unit_grams'])
+          key: backend.entries[id]![key],
+      };
+      expect(sentUnit(cups), {
+        'grams': 490.0,
+        'unit': 'cup',
+        'unit_count': 2.0,
+        'unit_grams': 245.0,
+      });
+      expect(sentUnit(ml), {
+        'grams': 257.8,
+        'unit': 'ml',
+        'unit_count': 250.0,
+        'unit_grams': 1.031,
+      });
+      expect(sentUnit(grams), {
+        'grams': 100.0,
+        'unit': null,
+        'unit_count': null,
+        'unit_grams': null,
+      });
+    });
+
+    test("a pulled copy replaces the phone's unit, and one in grams clears "
+        'it', () async {
+      final id = await logMilk(EntryAmount.unit('cup', 200, 245000));
+      await runner.run();
+      backend.storeEntry('alice', {
+        ...backend.entries[id]!,
+        'revision': 2,
+        'unit_count': 3.0,
+        'grams': 735.0,
+        'totals': {
+          'calories': 448.4,
+          'protein': 24.3,
+          'carbs': 35.3,
+          'fat': 24.3,
+        },
+      });
+      await runner.run();
+
+      Future<List<Object?>> stored() async {
+        final entry =
+            (await database.watchDiaryDay('2026-11-23').first).single.entry;
+        return [entry.grams, entry.unit, entry.unitCount, entry.unitGrams];
+      }
+
+      expect(await stored(), [7350, 'cup', 300, 245000]);
+
+      backend.storeEntry('alice', {
+        ...backend.entries[id]!,
+        'revision': 3,
+        'unit': null,
+        'unit_count': null,
+        'unit_grams': null,
+        'grams': 100.0,
+        'totals': {'calories': 61.0, 'protein': 3.3, 'carbs': 4.8, 'fat': 3.3},
+      });
+      await runner.run();
+
+      expect(await stored(), [1000, null, null, null]);
+    });
+  });
+
   test('offline, nothing is sent; online, the entry is', () async {
     final id = await logRice();
     backend.offline = true;
@@ -124,7 +230,7 @@ void main() {
     final sending = runner.run();
     await pumpEventQueue();
 
-    await database.changeGrams(id, 2000);
+    await database.changeAmount(id, const EntryAmount.grams(2000));
     backend.holdSave!.complete();
     await sending;
 
@@ -159,7 +265,7 @@ void main() {
       final sending = runner.run();
       await pumpEventQueue();
 
-      await database.changeGrams(id, 2000);
+      await database.changeAmount(id, const EntryAmount.grams(2000));
       backend.holdSave!.complete();
       await sending;
 
@@ -189,7 +295,7 @@ void main() {
       expect(await database.unsentEntries(), isEmpty);
 
       backend.intercept = null;
-      await database.changeGrams(id, 2000);
+      await database.changeAmount(id, const EntryAmount.grams(2000));
       await runner.run();
 
       expect(backend.entries[id], containsPair('grams', 200.0));
@@ -337,7 +443,7 @@ void main() {
     final first = runner.run();
     await pumpEventQueue();
 
-    await database.changeGrams(id, 2000);
+    await database.changeAmount(id, const EntryAmount.grams(2000));
     final second = runner.run();
     final third = runner.run();
     await pumpEventQueue();
@@ -428,7 +534,7 @@ void main() {
       final sending = runner.run();
       await pumpEventQueue();
 
-      await database.changeGrams(id, 2000);
+      await database.changeAmount(id, const EntryAmount.grams(2000));
       backend.holdSave!.complete();
       await sending;
 
@@ -507,7 +613,7 @@ void main() {
     test("a pull doesn't overwrite a change the phone hasn't sent", () async {
       await changeDuringPull(
         (id) => {..._rice150Json(id), 'revision': 3, 'grams': 200.0},
-        (id) => database.changeGrams(id, 2500),
+        (id) => database.changeAmount(id, const EntryAmount.grams(2500)),
       );
 
       final entry =
@@ -549,7 +655,7 @@ void main() {
         'not sent yet', () async {
       await changeDuringPull(
         (id) => {..._rice150Json(id), 'deleted': true},
-        (id) => database.changeGrams(id, 2500),
+        (id) => database.changeAmount(id, const EntryAmount.grams(2500)),
       );
 
       expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
@@ -595,6 +701,23 @@ void main() {
       expect(logged.food.per100g.calories, 1400);
       expect(logged.entry.per100g.calories, 1300);
       expect(logged.entry.totals.calories, 1950);
+    });
+
+    test('a pulled food keeps its units and density on the phone', () async {
+      await logRice();
+      await runner.run();
+      backend.changeFood({
+        ...riceJson,
+        'units': {'cup': 158.0, 'piece': 12.0},
+        'density': 1.031,
+      });
+
+      await runner.run();
+
+      final food =
+          (await database.watchDiaryDay('2026-11-23').first).single.food;
+      expect(food.orderedUnits, [('piece', 12000), ('cup', 158000)]);
+      expect(food.density, 1031);
     });
 
     test('an entry pulled with a food the phone lacks shows in the diary, '
@@ -753,8 +876,8 @@ void main() {
       );
       await otherRunner.run();
 
-      await database.changeGrams(id, 2000);
-      await otherDatabase.changeGrams(id, 2500);
+      await database.changeAmount(id, const EntryAmount.grams(2000));
+      await otherDatabase.changeAmount(id, const EntryAmount.grams(2500));
       await runner.run();
       await otherRunner.run();
 
@@ -819,6 +942,8 @@ void main() {
       'protein': 5.6,
       'carbs': 64.0,
       'fat': 18.2,
+      'units': <String, Object?>{},
+      'density': null,
       'barcode': '6251003451205',
       'own': true,
     };
@@ -1008,7 +1133,7 @@ void main() {
       await database.logEntry(
         food: food,
         meal: const DiaryMeal(Meal.lunch),
-        grams: 500,
+        amount: const EntryAmount.grams(500),
         diaryDay: '2026-11-23',
         loggedAt: DateTime.utc(2026, 11, 23, 10),
       );

@@ -291,12 +291,255 @@ void main() {
           passesServerChecks(
             meal: meal,
             mealName: mealName,
-            grams: grams,
+            amount: EntryAmount.grams(grams),
             per100g: per100g,
             totals: totals,
           ),
           passes,
         );
+      });
+    }
+  });
+
+  group('an amount in a unit', () {
+    for (final (name, unit, count, unitGrams, grams) in [
+      ('2 cups of 245 g', 'cup', 200, 245000, 4900),
+      ('0.5 tablespoon of 16.7 g, 8.35 g goes up', 'tablespoon', 50, 16700, 84),
+      ('250 ml at 1.031 g/ml, 257.75 g goes up', mlUnit, 25000, 1031, 2578),
+      ('1.25 pieces of 123 g, 153.75 g goes up', 'piece', 125, 123000, 1538),
+    ]) {
+      test('$name is $grams tenths of a gram', () {
+        final amount = EntryAmount.unit(unit, count, unitGrams);
+
+        expect(amount.grams, grams);
+        expect(gramsOf(count, unitGrams), grams);
+        expect(
+          [amount.unit, amount.count, amount.unitGrams],
+          [unit, count, unitGrams],
+        );
+      });
+    }
+
+    test('an amount in grams has no unit, count or grams per unit', () {
+      final amount = EntryAmount.grams(1500);
+
+      expect(
+        [amount.unit, amount.count, amount.unitGrams, amount.grams],
+        [null, null, null, 1500],
+      );
+    });
+
+    for (final (name, amount, passes) in [
+      ('2 cups', EntryAmount.unit('cup', 200, 245000), true),
+      ('250 ml', EntryAmount.unit(mlUnit, 25000, 1031), true),
+      (
+        '0.01 ml at 0.998 g/ml, which is 0 g',
+        EntryAmount.unit(mlUnit, 1, 998),
+        false,
+      ),
+      (
+        'a unit with no name in the app',
+        EntryAmount.unit('spoon', 200, 5000),
+        false,
+      ),
+      (
+        'negative count and grams per unit',
+        EntryAmount.unit('cup', -200, -245000),
+        false,
+      ),
+      ('over 5000 g', EntryAmount.unit('cup', 10000, 245000), false),
+    ]) {
+      test('$name ${passes ? 'passes' : 'fails'} the server checks', () {
+        expect(
+          passesServerChecks(
+            meal: Meal.lunch,
+            mealName: null,
+            amount: amount,
+            per100g: _rice,
+            totals: entryTotals(_rice, amount.grams),
+          ),
+          passes,
+        );
+      });
+    }
+  });
+
+  group('the amount a food starts at', () {
+    const milk = Food(
+      id: 'milk',
+      nameAr: null,
+      nameEn: 'Milk',
+      per100g: _rice,
+      units: {'cup': 250000, 'piece': 123000},
+      density: 1031,
+    );
+    const rice = Food(id: 'rice', nameAr: null, nameEn: 'Rice', per100g: _rice);
+    final twoCups = EntryAmount.unit('cup', 200, 245000);
+
+    test('a recent food starts at its last unit and count, with the '
+        "food's grams per unit today", () {
+      expect(
+        startAmount(milk, last: twoCups, recent: true),
+        EntryAmount.unit('cup', 200, 250000),
+      );
+    });
+
+    test('a food found by search starts at its last unit, at 1', () {
+      expect(
+        startAmount(milk, last: twoCups, recent: false),
+        EntryAmount.unit('cup', 100, 250000),
+      );
+    });
+
+    test('a recent food last logged in grams starts at those grams', () {
+      expect(
+        startAmount(milk, last: const EntryAmount.grams(1500), recent: true),
+        const EntryAmount.grams(1500),
+      );
+      expect(
+        startAmount(milk, last: const EntryAmount.grams(1500), recent: false),
+        const EntryAmount.grams(1000),
+      );
+    });
+
+    test('a food last logged in ml starts at 100 ml from search, and at the '
+        'same ml when recent, at its density', () {
+      final last = EntryAmount.unit(mlUnit, 25000, 1031);
+
+      expect(
+        startAmount(milk, last: last, recent: false),
+        EntryAmount.unit(mlUnit, 10000, 1031),
+      );
+      expect(
+        startAmount(milk, last: last, recent: true),
+        EntryAmount.unit(mlUnit, 25000, 1031),
+      );
+    });
+
+    test('a last unit the food no longer has starts as if never logged', () {
+      final lostDensity = Food(
+        id: 'milk',
+        nameAr: null,
+        nameEn: 'Milk',
+        per100g: _rice,
+        units: milk.units,
+      );
+      final lostCup = Food(
+        id: 'milk',
+        nameAr: null,
+        nameEn: 'Milk',
+        per100g: _rice,
+        units: {'piece': 123000},
+      );
+
+      expect(
+        startAmount(
+          lostDensity,
+          last: EntryAmount.unit(mlUnit, 25000, 1031),
+          recent: true,
+        ),
+        EntryAmount.unit('piece', 100, 123000),
+      );
+      expect(
+        startAmount(lostCup, last: twoCups, recent: true),
+        EntryAmount.unit('piece', 100, 123000),
+      );
+    });
+
+    test('a food never logged starts at its first unit at 1, or at 100 g '
+        'without units, even with a density', () {
+      expect(
+        startAmount(milk, recent: false),
+        EntryAmount.unit('piece', 100, 123000),
+      );
+      expect(startAmount(rice, recent: false), const EntryAmount.grams(1000));
+      expect(
+        startAmount(
+          Food(
+            id: 'rice-milk',
+            nameAr: null,
+            nameEn: 'Rice milk',
+            per100g: _rice,
+            density: 1030,
+          ),
+          recent: false,
+        ),
+        const EntryAmount.grams(1000),
+      );
+    });
+  });
+
+  group('typing an amount', () {
+    for (final (typed, count) in [
+      ('2', 200),
+      ('2.5', 250),
+      ('0.25', 25),
+      ('٢٫٥', 250),
+      ('0.01', 1),
+      ('0', null),
+      ('1.255', null),
+      ('-1', null),
+      ('', null),
+      ('abc', null),
+    ]) {
+      test('count "$typed" is ${count ?? 'refused'}', () {
+        expect(parseCount(typed), count);
+      });
+    }
+
+    test('a count shows its decimals only when it has them', () {
+      expect([200, 250, 205, 1].map(formatHundredths), [
+        '2',
+        '2.5',
+        '2.05',
+        '0.01',
+      ]);
+    });
+
+    for (final (name, typed, unit, unitGrams, amount) in [
+      ('grams', '150', null, null, const EntryAmount.grams(1500)),
+      (
+        '2 cups of 245 g',
+        '2',
+        'cup',
+        245000,
+        EntryAmount.unit('cup', 200, 245000),
+      ),
+      (
+        '250 ml at 1.031 g/ml',
+        '250',
+        mlUnit,
+        1031,
+        EntryAmount.unit(mlUnit, 25000, 1031),
+      ),
+      ('21 cups, which are over 5000 g', '21', 'cup', 245000, null),
+      ('0.01 ml, which is 0 g', '0.01', mlUnit, 998, null),
+      ('1.255 cups', '1.255', 'cup', 245000, null),
+      ('5001 g', '5001', null, null, null),
+      (
+        '1000000 ml at 0.001 g/ml',
+        '1000000',
+        mlUnit,
+        1,
+        EntryAmount.unit(mlUnit, 100000000, 1),
+      ),
+      (
+        '5000049.99 ml at 0.001 g/ml, the last that rounds to 5000 g',
+        '5000049.99',
+        mlUnit,
+        1,
+        EntryAmount.unit(mlUnit, 500004999, 1),
+      ),
+      (
+        '5000050 ml at 0.001 g/ml, the first that rounds above',
+        '5000050',
+        mlUnit,
+        1,
+        null,
+      ),
+    ]) {
+      test('$name gives ${amount == null ? 'nothing' : 'its amount'}', () {
+        expect(parseAmount(typed, unit: unit, unitGrams: unitGrams), amount);
       });
     }
   });

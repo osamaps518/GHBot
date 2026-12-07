@@ -36,6 +36,13 @@ int roundTenths(int tenths) => (tenths + 5) ~/ 10;
 String formatTenths(int tenths) =>
     tenths % 10 == 0 ? '${tenths ~/ 10}' : '${tenths ~/ 10}.${tenths % 10}';
 
+/// [thousandths] with its decimals only when it has them: 245000 is "245",
+/// 49 "0.049", 245500 "245.5".
+String formatThousandths(int thousandths) {
+  final fraction = (thousandths % 1000).toString().padLeft(3, '0');
+  return '${thousandths ~/ 1000}.$fraction'.replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
 /// A typed value per 100 g in tenths, or null unless it is from 0 to [max]
 /// tenths with at most 1 decimal.
 int? parsePer100g(String typed, int max) {
@@ -90,6 +97,39 @@ bool ownFoodBarcodeFits(String? barcode) =>
 /// the phone never takes a name the server calls blank (decision 38).
 final _blank = RegExp(r'^[\s\x1c-\x1f\x85]*$');
 
+/// The codes a food's units may use, in the order the app lists them. The
+/// same as the backend's `UNIT_CODES`.
+const unitCodes = [
+  'piece',
+  'piece_small',
+  'piece_medium',
+  'piece_large',
+  'slice',
+  'cup',
+  'glass',
+  'small_cup',
+  'tablespoon',
+  'teaspoon',
+  'serving',
+  'plate',
+  'bowl',
+  'ladle',
+  'loaf',
+  'sandwich',
+  'skewer',
+  'handful',
+  'scoop',
+  'bar',
+  'packet',
+  'can',
+  'bottle',
+  'clove',
+  'bunch',
+];
+
+/// The unit code of millilitres, which a food offers only with a density.
+const mlUnit = 'ml';
+
 /// A food kept on the phone or found by search: a catalog food, or one of
 /// the trainee's own.
 class Food {
@@ -99,6 +139,8 @@ class Food {
     required this.nameEn,
     required this.per100g,
     this.own = false,
+    this.units = const {},
+    this.density,
     this.barcode,
     this.revision = 0,
     this.sentRevision = 0,
@@ -111,6 +153,16 @@ class Food {
   /// as a double, at 282 tenths.
   factory Food.fromJson(Map<String, Object?> json) {
     int tenths(String key) => ((json[key] as num) * 10).round();
+    int thousandths(num value) => (value * 1000).round();
+    final units = <String, int>{
+      for (final entry in (json['units'] as Map<String, Object?>).entries)
+        if (unitCodes.contains(entry.key) &&
+            thousandths(entry.value as num) > 0)
+          entry.key: thousandths(entry.value as num),
+    };
+    final density = json['density'] == null
+        ? 0
+        : thousandths(json['density'] as num);
     final revision = json['revision'] as int;
     return Food(
       id: json['id'] as String,
@@ -122,6 +174,8 @@ class Food {
         carbs: tenths('carbs'),
         fat: tenths('fat'),
       ),
+      units: units,
+      density: density > 0 ? density : null,
       own: json['own'] as bool,
       barcode: json['barcode'] as String?,
       revision: revision,
@@ -138,6 +192,8 @@ class Food {
     required int proteinPer100g,
     required int carbsPer100g,
     required int fatPer100g,
+    required this.units,
+    required this.density,
     required this.own,
     required this.barcode,
     required this.revision,
@@ -156,6 +212,21 @@ class Food {
   final String? nameAr;
   final String? nameEn;
   final Nutrients per100g;
+
+  /// Grams per unit in thousandths, by unit code: 245 g is 245000.
+  final Map<String, int> units;
+
+  /// Grams per millilitre in thousandths: 1.031 g/ml is 1031. Null when the
+  /// food has none.
+  final int? density;
+
+  /// The units as `(code, grams per unit)` pairs, in [unitCodes] order. The
+  /// order of the map isn't used: the server's JSON doesn't keep one. Grams
+  /// and millilitres aren't in it.
+  List<(String, int)> get orderedUnits => [
+    for (final code in unitCodes)
+      if (units[code] case final unitGrams?) (code, unitGrams),
+  ];
 
   /// The trainee's own food, which only they see.
   final bool own;

@@ -6,6 +6,8 @@ For other modules:
         own food can be logged.
     Food: the persisted food row.
     FoodResponse: a food as the API sends it.
+    UNIT_CODES: the unit codes a food's `units` may use, in the order the app
+        lists them.
     changed_foods: visible foods for a pull, rounded like search: the
         trainee's own foods and used foods that changed since a marker, and
         those of the pulled entries, changed or not.
@@ -23,9 +25,10 @@ For wiring the app (main.py):
 from ghbot.foods.application import changed_foods, visible_foods
 from ghbot.foods.models import Food
 from ghbot.foods.router import router
-from ghbot.foods.schemas import Calories, FoodResponse, Macro
+from ghbot.foods.schemas import UNIT_CODES, Calories, FoodResponse, Macro
 
 __all__ = [
+    "UNIT_CODES",
     "Calories",
     "Food",
     "FoodResponse",

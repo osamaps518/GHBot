@@ -656,6 +656,24 @@ abstract class AppLocalizations {
   /// **'{meal, select, breakfast{الفطور} lunch{الغداء} dinner{العشاء} other{}}'**
   String mealName(String meal);
 
+  /// A unit's name after its number, as in '2 كوب'. Arabic keeps the singular after any number. Millilitres are the short 'مل'.
+  ///
+  /// In ar, this message translates to:
+  /// **'{unit, select, piece{حبة} piece_small{حبة صغيرة} piece_medium{حبة متوسطة} piece_large{حبة كبيرة} slice{شريحة} cup{كوب} glass{كأس} small_cup{فنجان} tablespoon{ملعقة كبيرة} teaspoon{ملعقة صغيرة} serving{حصة} plate{صحن} bowl{وعاء} ladle{مغرفة} loaf{رغيف} sandwich{شطيرة} skewer{سيخ} handful{حفنة} scoop{مِكيال} bar{لوح} packet{كيس} can{علبة} bottle{قنينة} clove{فص} bunch{حزمة} ml{مل} other{}}'**
+  String unitName(String unit, num count);
+
+  /// The grams choice among the unit chips.
+  ///
+  /// In ar, this message translates to:
+  /// **'غرام'**
+  String get unitGramsChip;
+
+  /// The millilitres choice among the unit chips.
+  ///
+  /// In ar, this message translates to:
+  /// **'مليلتر'**
+  String get unitMlChip;
+
   /// No description provided for @caloriesPer100g.
   ///
   /// In ar, this message translates to:
@@ -668,13 +686,37 @@ abstract class AppLocalizations {
   /// **'الكمية'**
   String get amount;
 
-  /// The − button: 10 g less.
+  /// Over the unit chips on the amount step.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوحدة'**
+  String get unit;
+
+  /// An entry's line on the diary when logged in a unit, as in '2 ملعقة كبيرة · 60 غ'.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} {unit} · {grams}'**
+  String entryInUnit(String count, String unit, String grams);
+
+  /// Under the amount field: what one of the unit weighs, as in '1 كوب = 245 غ'.
+  ///
+  /// In ar, this message translates to:
+  /// **'1 {unit} = {grams} غ'**
+  String unitWeightHint(String unit, String grams);
+
+  /// Under the amount field in millilitres: what the typed millilitres weigh, as in '250 مل ≈ 258 غ'.
+  ///
+  /// In ar, this message translates to:
+  /// **'{ml} مل ≈ {grams} غ'**
+  String mlWeightHint(String ml, String grams);
+
+  /// The − button: half a unit, 10 g or 10 ml less.
   ///
   /// In ar, this message translates to:
   /// **'أقل'**
   String get less;
 
-  /// The + button: 10 g more.
+  /// The + button: half a unit, 10 g or 10 ml more.
   ///
   /// In ar, this message translates to:
   /// **'أكثر'**
@@ -697,6 +739,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أدخل كمية أكبر من 0 حتى 5000 غ، بمنزلة عشرية واحدة على الأكثر.'**
   String get errorGrams;
+
+  /// The server's rules for a count of a unit or millilitres: greater than 0, at most 2 decimals, and a weight that rounds to 0.1 to 5000 g.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، على أن يكون وزنها بعد التقريب إلى 0.1 غ بين 0.1 و5000 غ.'**
+  String get errorCount;
 
   /// No description provided for @today.
   ///

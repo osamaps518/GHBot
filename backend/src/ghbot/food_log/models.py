@@ -45,6 +45,11 @@ class FoodLogEntry(Base):
             "(meal IS DISTINCT FROM 'extra' AND meal_name IS NULL)",
             name="food_log_meal_name",
         ),
+        CheckConstraint(
+            "(unit IS NULL) = (unit_count IS NULL) "
+            "AND (unit IS NULL) = (unit_grams IS NULL)",
+            name="food_log_unit_complete",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -54,6 +59,9 @@ class FoodLogEntry(Base):
     meal_name: Mapped[str | None] = mapped_column(Text)
     diary_day: Mapped[date | None]
     grams: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    unit: Mapped[str | None] = mapped_column(Text)
+    unit_count: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    unit_grams: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
     logged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     calories_per_100g: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     protein_per_100g: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))

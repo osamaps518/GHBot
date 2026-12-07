@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghbot/core/database.dart';
@@ -10,6 +13,7 @@ import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
+import 'generated/schema_v7.dart' as v7;
 
 const _profileV1 = v1.ProfileData(
   birthYear: 1996,
@@ -345,4 +349,125 @@ void main() {
       },
     );
   });
+
+  test('upgrading from 6 to 7 keeps the entries, sent and unsent, with no '
+      'unit, gives the foods no units, and clears the pull marker so the next '
+      'pull brings the foods again with theirs', () async {
+    const rice = v6.FoodsData(
+      id: 'rice',
+      nameAr: 'أرز أبيض مطبوخ',
+      nameEn: 'Cooked white rice',
+      caloriesPer100g: 1300,
+      proteinPer100g: 27,
+      carbsPer100g: 282,
+      fatPer100g: 3,
+      own: 0,
+      revision: 0,
+      sentRevision: 0,
+      refused: 0,
+    );
+    const sent = v6.FoodLogEntriesData(
+      id: 'entry-sent',
+      foodId: 'rice',
+      meal: 'lunch',
+      diaryDay: '2026-11-23',
+      grams: 1500,
+      caloriesPer100g: 1300,
+      proteinPer100g: 27,
+      carbsPer100g: 282,
+      fatPer100g: 3,
+      calories: 1950,
+      protein: 41,
+      carbs: 423,
+      fat: 5,
+      loggedAt: 1795435200,
+      revision: 1,
+      sentRevision: 1,
+      deleted: 0,
+      refused: 0,
+    );
+    final unsent = sent.copyWith(id: 'entry-unsent', revision: 2);
+    await verifier.testWithDataIntegrity(
+      oldVersion: 6,
+      newVersion: 7,
+      createOld: v6.DatabaseAtV6.new,
+      createNew: v7.DatabaseAtV7.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(oldDb.foods, rice);
+        batch.insertAll(oldDb.foodLogEntries, [sent, unsent]);
+        batch.insert(oldDb.pullMarker, const v6.PullMarkerData(marker: 'm1'));
+      },
+      validateItems: (newDb) async {
+        expect((await newDb.select(newDb.foods).getSingle()).toJson(), {
+          ...rice.toJson(),
+          'units': '{}',
+          'density': null,
+        });
+        expect(
+          [
+            for (final entry in await newDb.select(newDb.foodLogEntries).get())
+              entry.toJson(),
+          ],
+          [
+            for (final entry in [sent, unsent])
+              {
+                ...entry.toJson(),
+                'unit': null,
+                'unitCount': null,
+                'unitGrams': null,
+              },
+          ],
+        );
+        expect(await newDb.select(newDb.pullMarker).get(), isEmpty);
+      },
+    );
+  });
+
+  test('a file caught just before its upgrade writes the schema version '
+      'upgrades at the next launch', () async {
+    final directory = await Directory.systemTemp.createTemp('ghbot_migration');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/app.sqlite');
+    final old = v6.DatabaseAtV6(NativeDatabase(file));
+    await old
+        .into(old.pullMarker)
+        .insert(const v6.PullMarkerData(marker: 'm1'));
+    await old.close();
+
+    final killed = _CopyBeforeVersion(
+      NativeDatabase(file),
+      7,
+      () => [
+        for (final suffix in ['', '-journal'])
+          if (File('${file.path}$suffix').existsSync())
+            File('${file.path}$suffix')
+                .copySync('${directory.path}/killed.sqlite$suffix'),
+      ],
+    );
+    await killed.select(killed.foodTable).get();
+    await killed.close();
+
+    final next = AppDatabase(
+      NativeDatabase(File('${directory.path}/killed.sqlite')),
+    );
+    addTearDown(next.close);
+    expect(await next.select(next.foodTable).get(), isEmpty);
+    expect(await next.select(next.pullMarkerTable).get(), isEmpty);
+  });
+}
+
+/// A database that runs [copy] just before it writes schema version
+/// [version]: what the file holds then is what a kill at that moment leaves.
+class _CopyBeforeVersion extends AppDatabase {
+  _CopyBeforeVersion(super.executor, this.version, this.copy);
+
+  final int version;
+  final void Function() copy;
+
+  @override
+  Future<void> customStatement(String statement, [List<dynamic>? args]) {
+    if (statement == 'pragma user_version = $version') copy();
+    return super.customStatement(statement, args);
+  }
 }

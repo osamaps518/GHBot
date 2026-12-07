@@ -8,6 +8,7 @@ import 'package:ghbot/auth/auth_session.dart';
 import 'package:ghbot/core/api_client.dart';
 import 'package:ghbot/core/database.dart';
 import 'package:ghbot/core/theme.dart';
+import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/foods/food_search_screen.dart';
@@ -21,21 +22,7 @@ import 'fake_backend.dart';
 
 final english = lookupAppLocalizations(const Locale('en'));
 
-/// What the search screen passed on when a food was chosen.
-typedef _Chosen = ({String foodId, int grams});
-
-/// Opens the search screen on an in-memory database for a signed-in user.
-/// Returns the database, the foods chosen, and the screen's API.
-Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
-  WidgetTester tester,
-  FakeBackend backend,
-) async {
-  SharedPreferencesAsyncPlatform.instance =
-      InMemorySharedPreferencesAsync.withData({'dev_subject': 'alice'});
-  final session = AuthSession(
-    ApiClient(client: backend.client, baseUrl: 'http://backend.test'),
-  );
-  await session.restoreSignIn();
+AppDatabase _memoryDatabase() {
   final database = AppDatabase(
     DatabaseConnection(
       NativeDatabase.memory(),
@@ -43,21 +30,76 @@ Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
     ),
   );
   addTearDown(database.close);
+  return database;
+}
+
+/// A database whose last-amount lookup waits for [lookup] to complete.
+class _SlowDatabase extends AppDatabase {
+  _SlowDatabase()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  final lookup = Completer<void>();
+
+  @override
+  Future<EntryAmount?> lastAmount(String foodId) async {
+    await lookup.future;
+    return super.lastAmount(foodId);
+  }
+}
+
+/// Rice with a cup of 245 g and a piece of 123 g.
+final _riceWithUnitsJson = {
+  ...riceJson,
+  'units': {'cup': 245.0, 'piece': 123.0},
+};
+
+/// What the search screen passed on when a food was chosen.
+typedef _Chosen = ({String foodId, EntryAmount amount});
+
+/// Opens the search screen on [database] (an in-memory one by default) for a
+/// signed-in user, as the home screen, or pushed on [pushedOn] over a screen
+/// saying "previous screen". Returns the database, the foods chosen, and the screen's
+/// API.
+Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
+  WidgetTester tester,
+  FakeBackend backend, {
+  AppDatabase? database,
+  GlobalKey<NavigatorState>? pushedOn,
+}) async {
+  SharedPreferencesAsyncPlatform.instance =
+      InMemorySharedPreferencesAsync.withData({'dev_subject': 'alice'});
+  final session = AuthSession(
+    ApiClient(client: backend.client, baseUrl: 'http://backend.test'),
+  );
+  await session.restoreSignIn();
+  database ??= _memoryDatabase();
   final chosen = <_Chosen>[];
   final foodsApi = FoodsApi(session);
+  Widget search() => FoodSearchScreen(
+    title: 'Add to lunch',
+    database: database!,
+    foodsApi: foodsApi,
+    onChosen: (food, amount) => chosen.add((foodId: food.id, amount: amount)),
+  );
   await tester.pumpWidget(
     MaterialApp(
+      navigatorKey: pushedOn,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: const [Locale('en'), Locale('ar')],
       theme: lightTheme,
-      home: FoodSearchScreen(
-        title: 'Add to lunch',
-        database: database,
-        foodsApi: foodsApi,
-        onChosen: (food, grams) => chosen.add((foodId: food.id, grams: grams)),
-      ),
+      home: pushedOn == null ? search() : const Text('previous screen'),
     ),
   );
+  if (pushedOn != null) {
+    unawaited(
+      pushedOn.currentState!.push(MaterialPageRoute(builder: (_) => search())),
+    );
+  }
   await tester.pumpAndSettle();
   return (database, chosen, foodsApi);
 }
@@ -80,6 +122,8 @@ const _yogurtJson = {
   'protein': 3.5,
   'carbs': 4.7,
   'fat': 3.3,
+  'units': <String, Object?>{},
+  'density': null,
   'barcode': null,
   'own': false,
   'revision': 0,
@@ -112,7 +156,7 @@ void main() {
     expect(find.text('130 ${english.caloriesUnit}'), findsOneWidget);
 
     await tester.tap(find.text('Cooked white rice'));
-    expect(chosen, [(foodId: 'rice', grams: 1000)]);
+    expect(chosen, [(foodId: 'rice', amount: const EntryAmount.grams(1000))]);
   });
 
   testWidgets("an older search's late answer doesn't replace a newer one", (
@@ -161,7 +205,7 @@ void main() {
       await database.logEntry(
         food: Food.fromJson(food),
         meal: const DiaryMeal(Meal.lunch),
-        grams: grams,
+        amount: EntryAmount.grams(grams),
         diaryDay: '2026-11-23',
         loggedAt: noon.add(Duration(minutes: minutes)),
       );
@@ -175,7 +219,87 @@ void main() {
     expect(find.text('12.3 ${english.gramsUnit}'), findsOneWidget);
 
     await tester.tap(find.text('Cooked white rice'));
-    expect(chosen, [(foodId: 'rice', grams: 1800)]);
+    expect(chosen, [(foodId: 'rice', amount: const EntryAmount.grams(1800))]);
+  });
+
+  testWidgets('a food logged before starts at its last unit: a recent one at '
+      'the count it had, today\'s weight; a found one at 1', (tester) async {
+    final backend = FakeBackend()..foods = [_riceWithUnitsJson];
+    final (database, chosen, _) = await _pumpSearch(tester, backend);
+    await database.logEntry(
+      food: Food.fromJson(_riceWithUnitsJson),
+      meal: const DiaryMeal(Meal.lunch),
+      amount: EntryAmount.unit('cup', 200, 240000),
+      diaryDay: '2026-11-23',
+      loggedAt: DateTime.utc(2026, 11, 23, 12),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Cooked white rice'));
+    await _search(tester, 'rice');
+    await tester.tap(find.text('Cooked white rice'));
+    await tester.pumpAndSettle();
+
+    expect(chosen, [
+      (foodId: 'rice', amount: EntryAmount.unit('cup', 200, 245000)),
+      (foodId: 'rice', amount: EntryAmount.unit('cup', 100, 245000)),
+    ]);
+  });
+
+  testWidgets('a food never logged starts at its first unit at 1', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..foods = [_riceWithUnitsJson];
+    final (_, chosen, _) = await _pumpSearch(tester, backend);
+
+    await _search(tester, 'rice');
+    await tester.tap(find.text('Cooked white rice'));
+    await tester.pumpAndSettle();
+
+    expect(chosen, [
+      (foodId: 'rice', amount: EntryAmount.unit('piece', 100, 123000)),
+    ]);
+  });
+
+  testWidgets('two taps while the last amount is looked up choose the food '
+      'once', (tester) async {
+    final database = _SlowDatabase();
+    final (_, chosen, _) = await _pumpSearch(
+      tester,
+      FakeBackend(),
+      database: database,
+    );
+    await _search(tester, 'rice');
+
+    await tester.tap(find.text('Cooked white rice'));
+    await tester.tap(find.text('Cooked white rice'));
+    database.lookup.complete();
+    await tester.pumpAndSettle();
+
+    expect(chosen, hasLength(1));
+  });
+
+  testWidgets('going back while the last amount is looked up chooses nothing '
+      'and leaves the previous screen showing', (tester) async {
+    final database = _SlowDatabase();
+    final navigator = GlobalKey<NavigatorState>();
+    final (_, chosen, _) = await _pumpSearch(
+      tester,
+      FakeBackend(),
+      database: database,
+      pushedOn: navigator,
+    );
+    await _search(tester, 'rice');
+
+    await tester.tap(find.text('Cooked white rice'));
+    navigator.currentState!.pop();
+    await tester.pump();
+    database.lookup.complete();
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(chosen, isEmpty);
+    expect(find.text('previous screen'), findsOneWidget);
   });
 
   testWidgets('offline, own foods show with the logged ones, first, with '
@@ -287,7 +411,9 @@ void main() {
       await tester.pumpAndSettle();
 
       final food = (await database.unsentOwnFoods()).single;
-      expect(chosen, [(foodId: food.id, grams: 1000)]);
+      expect(chosen, [
+        (foodId: food.id, amount: const EntryAmount.grams(1000)),
+      ]);
     });
 
     testWidgets('below results too, online or offline; an English name '

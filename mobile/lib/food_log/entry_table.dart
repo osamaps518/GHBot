@@ -5,7 +5,7 @@ import 'meal.dart';
 
 /// The trainee's diary entries. They are saved here first and the diary
 /// reads only from here (decision 32). Grams and all values are whole
-/// tenths.
+/// tenths, except the unit fields.
 ///
 /// The diary reads one day at a time, so `diary_day` has an index.
 @UseRowClass(FoodLogEntry, constructor: 'fromColumns')
@@ -22,6 +22,16 @@ class FoodLogEntryTable extends Table {
   /// `YYYY-MM-DD` text (decision 34).
   TextColumn get diaryDay => text()();
   IntColumn get grams => integer()();
+
+  /// A unit code, or null when logged in grams. [unitCount] and [unitGrams]
+  /// are set when this is, and null when it isn't.
+  TextColumn get unit => text().nullable()();
+
+  /// How many units, in hundredths: 2.5 cups is 250.
+  IntColumn get unitCount => integer().nullable().named('unit_count')();
+
+  /// Grams per unit when logged, in thousandths: 245 g is 245000.
+  IntColumn get unitGrams => integer().nullable().named('unit_grams')();
   IntColumn get caloriesPer100g => integer().named('calories_per_100g')();
   IntColumn get proteinPer100g => integer().named('protein_per_100g')();
   IntColumn get carbsPer100g => integer().named('carbs_per_100g')();

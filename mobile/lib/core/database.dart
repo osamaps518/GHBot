@@ -39,6 +39,8 @@ FoodTableCompanion foodRow(Food food) => FoodTableCompanion.insert(
   proteinPer100g: food.per100g.protein,
   carbsPer100g: food.per100g.carbs,
   fatPer100g: food.per100g.fat,
+  units: Value(food.units),
+  density: Value(food.density),
   own: Value(food.own),
   barcode: Value(food.barcode),
   revision: Value(food.revision),
@@ -60,7 +62,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// Sends once each time [addOwnFood] saves a food. Storing a food the
   /// server sent doesn't (decision 31).
@@ -82,57 +84,79 @@ class AppDatabase extends _$AppDatabase {
   /// values. Version 5 adds the pull marker (decision 31); with none stored,
   /// the first pull brings everything. Version 6 adds own foods (#65); foods
   /// stored before it are catalog foods at revision 0, with nothing to send.
+  /// Version 7 adds units to foods and entries (decision 39) and clears the
+  /// pull marker, so the next pull brings every entry again with its food,
+  /// now carrying units.
+  ///
+  /// The whole upgrade runs in one transaction, steps and schema version
+  /// writes together, so one that is interrupted leaves the file as it was
+  /// and runs again on the next launch; drift doesn't do this by itself.
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: stepByStep(
-      from1To2: (m, schema) async {
-        await m.createTable(schema.foods);
-        await m.createTable(schema.foodLogEntries);
-        await m.createIndex(schema.foodLogEntriesDiaryDay);
-      },
-      from2To3: (m, schema) async {
-        final entries = schema.foodLogEntries;
-        await m.addColumn(entries, entries.revision);
-        await m.addColumn(entries, entries.sentRevision);
-        await m.addColumn(entries, entries.deleted);
-        await m.addColumn(entries, entries.refused);
-      },
-      from3To4: (m, schema) async {
-        final targets = schema.targets;
-        await m.alterTable(
-          TableMigration(
-            targets,
-            columnTransformer: {
-              targets.custom: const Constant(0),
-              targets.macrosAdjusted: const Constant(0),
-              targets.recommendedCalories: targets.calories,
-              targets.recommendedProteinG: targets.proteinG,
-              targets.recommendedFatG: targets.fatG,
-              targets.recommendedCarbsG: targets.carbsG,
-            },
-            newColumns: [
-              targets.custom,
-              targets.macrosAdjusted,
-              targets.recommendedCalories,
-              targets.recommendedProteinG,
-              targets.recommendedFatG,
-              targets.recommendedCarbsG,
-            ],
-          ),
-        );
-      },
-      from4To5: (m, schema) async {
-        await m.createTable(schema.pullMarker);
-      },
-      from5To6: (m, schema) async {
-        final foods = schema.foods;
-        await m.addColumn(foods, foods.own);
-        await m.addColumn(foods, foods.barcode);
-        await m.addColumn(foods, foods.revision);
-        await m.addColumn(foods, foods.sentRevision);
-        await m.addColumn(foods, foods.refused);
-      },
-    ),
+    onUpgrade: (m, from, to) {
+      final steps = migrationSteps(
+        from1To2: (m, schema) async {
+          await m.createTable(schema.foods);
+          await m.createTable(schema.foodLogEntries);
+          await m.createIndex(schema.foodLogEntriesDiaryDay);
+        },
+        from2To3: (m, schema) async {
+          final entries = schema.foodLogEntries;
+          await m.addColumn(entries, entries.revision);
+          await m.addColumn(entries, entries.sentRevision);
+          await m.addColumn(entries, entries.deleted);
+          await m.addColumn(entries, entries.refused);
+        },
+        from3To4: (m, schema) async {
+          final targets = schema.targets;
+          await m.alterTable(
+            TableMigration(
+              targets,
+              columnTransformer: {
+                targets.custom: const Constant(0),
+                targets.macrosAdjusted: const Constant(0),
+                targets.recommendedCalories: targets.calories,
+                targets.recommendedProteinG: targets.proteinG,
+                targets.recommendedFatG: targets.fatG,
+                targets.recommendedCarbsG: targets.carbsG,
+              },
+              newColumns: [
+                targets.custom,
+                targets.macrosAdjusted,
+                targets.recommendedCalories,
+                targets.recommendedProteinG,
+                targets.recommendedFatG,
+                targets.recommendedCarbsG,
+              ],
+            ),
+          );
+        },
+        from4To5: (m, schema) async {
+          await m.createTable(schema.pullMarker);
+        },
+        from5To6: (m, schema) async {
+          final foods = schema.foods;
+          await m.addColumn(foods, foods.own);
+          await m.addColumn(foods, foods.barcode);
+          await m.addColumn(foods, foods.revision);
+          await m.addColumn(foods, foods.sentRevision);
+          await m.addColumn(foods, foods.refused);
+        },
+        from6To7: (m, schema) async {
+          final foods = schema.foods;
+          await m.addColumn(foods, foods.units);
+          await m.addColumn(foods, foods.density);
+          final entries = schema.foodLogEntries;
+          await m.addColumn(entries, entries.unit);
+          await m.addColumn(entries, entries.unitCount);
+          await m.addColumn(entries, entries.unitGrams);
+          await m.database.delete(schema.pullMarker).go();
+        },
+      );
+      return transaction(
+        () => m.runMigrationSteps(from: from, to: to, steps: steps),
+      );
+    },
   );
 
   /// The stored profile and targets, or null when nothing is stored.
@@ -263,7 +287,7 @@ class AppDatabase extends _$AppDatabase {
     ];
   }
 
-  /// Logs [grams] (in tenths) of [food] into [meal] on [diaryDay]
+  /// Logs [amount] of [food] into [meal] on [diaryDay]
   /// (`YYYY-MM-DD`), with totals calculated on the phone (decision 33), and
   /// keeps the food for offline search. Both or neither are saved.
   ///
@@ -274,12 +298,12 @@ class AppDatabase extends _$AppDatabase {
   Future<void> logEntry({
     required Food food,
     required DiaryMeal meal,
-    required int grams,
+    required EntryAmount amount,
     required String diaryDay,
     required DateTime loggedAt,
   }) => transaction(() async {
-    final totals = entryTotals(food.per100g, grams);
-    _checkForServer(meal.meal, meal.name, grams, food.per100g, totals);
+    final totals = entryTotals(food.per100g, amount.grams);
+    _checkForServer(meal.meal, meal.name, amount, food.per100g, totals);
     await storeFood(food);
     await into(foodLogEntryTable).insert(
       FoodLogEntryTableCompanion.insert(
@@ -288,7 +312,10 @@ class AppDatabase extends _$AppDatabase {
         meal: meal.meal,
         mealName: Value(meal.name),
         diaryDay: diaryDay,
-        grams: grams,
+        grams: amount.grams,
+        unit: Value(amount.unit),
+        unitCount: Value(amount.count),
+        unitGrams: Value(amount.unitGrams),
         caloriesPer100g: food.per100g.calories,
         proteinPer100g: food.per100g.protein,
         carbsPer100g: food.per100g.carbs,
@@ -302,34 +329,46 @@ class AppDatabase extends _$AppDatabase {
     );
   });
 
-  /// Changes an entry's grams (in tenths). The totals are calculated from
-  /// the entry's own values per 100 g, not its food's current ones
-  /// (decisions 21 and 30). The change raises the revision and
-  /// clears a refusal, so the entry is sent again. Throws an
-  /// [ArgumentError] and changes nothing when the server would refuse it.
-  /// An entry sync removed meanwhile, because the server deleted it, stays
-  /// removed.
-  Future<void> changeGrams(String entryId, int grams) => transaction(() async {
-    final entry = await (select(
-      foodLogEntryTable,
-    )..where((row) => row.id.equals(entryId))).getSingleOrNull();
-    if (entry == null) return;
-    final totals = entryTotals(entry.per100g, grams);
-    _checkForServer(entry.meal, entry.mealName, grams, entry.per100g, totals);
-    await (update(
-      foodLogEntryTable,
-    )..where((row) => row.id.equals(entryId))).write(
-      FoodLogEntryTableCompanion(
-        grams: Value(grams),
-        calories: Value(totals.calories),
-        protein: Value(totals.protein),
-        carbs: Value(totals.carbs),
-        fat: Value(totals.fat),
-        revision: Value(entry.revision + 1),
-        refused: const Value(false),
-      ),
-    );
-  });
+  /// Changes an entry's amount to [amount], which sets its grams and its
+  /// unit fields, none for grams. The caller picks the grams per unit: the
+  /// entry's own to change the count, the food's current one to change the
+  /// unit. The totals are calculated from the entry's own values per 100 g,
+  /// not its food's current ones (decisions 21 and 30). The change raises
+  /// the revision and clears a refusal, so the entry is sent again. Throws
+  /// an [ArgumentError] and changes nothing when the server would refuse
+  /// it. An entry sync removed meanwhile, because the server deleted it,
+  /// stays removed.
+  Future<void> changeAmount(String entryId, EntryAmount amount) =>
+      transaction(() async {
+        final entry = await (select(
+          foodLogEntryTable,
+        )..where((row) => row.id.equals(entryId))).getSingleOrNull();
+        if (entry == null) return;
+        final totals = entryTotals(entry.per100g, amount.grams);
+        _checkForServer(
+          entry.meal,
+          entry.mealName,
+          amount,
+          entry.per100g,
+          totals,
+        );
+        await (update(
+          foodLogEntryTable,
+        )..where((row) => row.id.equals(entryId))).write(
+          FoodLogEntryTableCompanion(
+            grams: Value(amount.grams),
+            unit: Value(amount.unit),
+            unitCount: Value(amount.count),
+            unitGrams: Value(amount.unitGrams),
+            calories: Value(totals.calories),
+            protein: Value(totals.protein),
+            carbs: Value(totals.carbs),
+            fat: Value(totals.fat),
+            revision: Value(entry.revision + 1),
+            refused: const Value(false),
+          ),
+        );
+      });
 
   /// Marks an entry deleted and raises its revision; the diary hides it.
   /// The row stays until the server confirms the delete. Like a change, it
@@ -414,14 +453,14 @@ class AppDatabase extends _$AppDatabase {
   void _checkForServer(
     Meal meal,
     String? mealName,
-    int grams,
+    EntryAmount amount,
     Nutrients per100g,
     Nutrients totals,
   ) {
     if (!passesServerChecks(
       meal: meal,
       mealName: mealName,
-      grams: grams,
+      amount: amount,
       per100g: per100g,
       totals: totals,
     )) {
@@ -459,17 +498,36 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// The 20 foods logged most recently, newest first, each with the grams
+  /// The amount [foodId] was last logged with: that of its newest entry
+  /// that isn't deleted, ordered as [watchRecentFoods] does. Null when it
+  /// has none.
+  Future<EntryAmount?> lastAmount(String foodId) async {
+    final entry =
+        await (select(foodLogEntryTable)
+              ..where((row) => row.foodId.equals(foodId) & row.deleted.not())
+              ..orderBy([
+                (row) => OrderingTerm.desc(row.loggedAt),
+                (row) => OrderingTerm.desc(row.id),
+              ])
+              ..limit(1))
+            .getSingleOrNull();
+    return entry?.amount;
+  }
+
+  /// The 20 foods logged most recently, newest first, each with the amount
   /// and calories (in tenths) it was last logged with. Deleted entries
   /// don't count.
   ///
   /// Like the diary, entries logged in the same second are ordered by ID,
   /// which grows with time.
-  Stream<List<({Food food, int grams, int calories})>> watchRecentFoods() =>
+  Stream<List<({Food food, EntryAmount amount, int calories})>>
+  watchRecentFoods() =>
       customSelect(
-        'SELECT foods.*, latest.grams, latest.calories '
+        'SELECT foods.*, latest.grams, latest.unit, latest.unit_count, '
+        'latest.unit_grams, latest.calories '
         'FROM ('
-        'SELECT food_id, id, grams, calories, logged_at, '
+        'SELECT food_id, id, grams, unit, unit_count, unit_grams, calories, '
+        'logged_at, '
         'ROW_NUMBER() OVER ('
         'PARTITION BY food_id ORDER BY logged_at DESC, id DESC'
         ') AS newest '
@@ -485,7 +543,12 @@ class AppDatabase extends _$AppDatabase {
           for (final row in rows)
             (
               food: foodTable.map(row.data),
-              grams: row.read<int>('grams'),
+              amount: EntryAmount.stored(
+                grams: row.read<int>('grams'),
+                unit: row.read<String?>('unit'),
+                count: row.read<int?>('unit_count'),
+                unitGrams: row.read<int?>('unit_grams'),
+              ),
               calories: row.read<int>('calories'),
             ),
         ],
