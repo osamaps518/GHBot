@@ -41,6 +41,24 @@ FoodData Central, 2019. fdc.nal.usda.gov.
 
 Piece weights use U.S. sizes (a cucumber is 301 g). See #107.
 
+## regional.csv
+
+The regional dishes are drafts until an expert advisor approves them in the
+app ([#79](https://github.com/osamaps518/GHBot/issues/79)).
+
+- Hoteit et al. (2021), *F1000Research* 10:12 (Lebanese University / WHO).
+  The article is CC BY 4.0. The OSF data are CC0.
+  [OSF dataset](https://doi.org/10.17605/OSF.IO/QKFN8)
+- Abou Jaoude et al. (2010), *Dairy Science & Technology* 90:699 (American
+  University of Beirut), for labaneh and akkawi cheese.
+- Abu-Alruz (2023), *Current Research in Nutrition and Food Science* 11(1)
+  (Mutah University), for salted nabulsi cheese.
+- USDA FoodData Central survey foods (FNDDS 2021–2023, October 31, 2024 release).
+- Dishes calculated from cookbook recipes use USDA SR Legacy ingredient values.
+
+See [regional_sources/](regional_sources/) for each dish's source, recipe
+credits, and the ingredients and assumptions used in the calculations.
+
 ## open_food_facts.csv
 
 Contains data from Open Food Facts (https://world.openfoodfacts.org), available

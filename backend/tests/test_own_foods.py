@@ -52,6 +52,8 @@ def test_create_replace_and_stale_revision_return_stored_food(client, auth_heade
         "protein": 8.0,
         "carbs": 15.0,
         "fat": 9.0,
+        "units": {},
+        "density": None,
         "barcode": "12345678",
         "own": True,
         "revision": 1,

@@ -4,10 +4,12 @@ import '../core/database.dart';
 import '../core/theme.dart';
 import '../foods/food.dart';
 import '../l10n/app_localizations.dart';
+import 'amount_input.dart';
 import 'entry.dart';
 import 'meal.dart';
 
-/// The amount step: grams, the totals they give, and the meal. Adding saves
+/// The amount step: a unit and its count, or grams, the totals they give,
+/// and the meal. Adding saves
 /// the entry on the phone, on [diaryDay], and closes with `true`, unless Back
 /// closed the step while it saved: then another screen is on top and stays
 /// open.
@@ -16,7 +18,7 @@ class AmountScreen extends StatefulWidget {
     super.key,
     required this.database,
     required this.food,
-    required this.grams,
+    required this.start,
     required this.diaryDay,
     required this.meal,
     required this.meals,
@@ -25,8 +27,8 @@ class AmountScreen extends StatefulWidget {
   final AppDatabase database;
   final Food food;
 
-  /// The grams to start with, in tenths.
-  final int grams;
+  /// The amount to start with.
+  final EntryAmount start;
 
   /// The day the diary showed when logging began, `YYYY-MM-DD`.
   final String diaryDay;
@@ -42,22 +44,25 @@ class AmountScreen extends StatefulWidget {
 }
 
 class _AmountScreenState extends State<AmountScreen> {
-  late final _grams = TextEditingController(text: formatTenths(widget.grams));
+  late final _input = AmountInputController(
+    food: widget.food,
+    start: widget.start,
+  );
   late var _meal = widget.meal;
 
-  /// Set once Add was tapped with grams the server would refuse.
+  /// Set once Add was tapped with an amount the server would refuse.
   var _showError = false;
   var _saving = false;
 
   @override
   void dispose() {
-    _grams.dispose();
+    _input.dispose();
     super.dispose();
   }
 
   Future<void> _log() async {
-    final grams = parseGrams(_grams.text);
-    if (grams == null) {
+    final amount = _input.amount;
+    if (amount == null) {
       setState(() => _showError = true);
       return;
     }
@@ -65,7 +70,7 @@ class _AmountScreenState extends State<AmountScreen> {
     await widget.database.logEntry(
       food: widget.food,
       meal: _meal,
-      grams: grams,
+      amount: amount,
       diaryDay: widget.diaryDay,
       loggedAt: DateTime.now(),
     );
@@ -79,7 +84,6 @@ class _AmountScreenState extends State<AmountScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final grams = parseGrams(_grams.text);
     return Scaffold(
       appBar: AppBar(
         title: FoodHeading(food: widget.food, per100g: widget.food.per100g),
@@ -88,25 +92,35 @@ class _AmountScreenState extends State<AmountScreen> {
         child: Column(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                children: [
-                  GramsField(
-                    controller: _grams,
-                    showError: _showError && grams == null,
-                    onChanged: () => setState(() {}),
-                  ),
-                  const SizedBox(height: 18),
-                  TotalsPreview(
-                    totals: entryTotals(widget.food.per100g, grams ?? 0),
-                  ),
-                  const SizedBox(height: 18),
-                  _MealPicker(
-                    meals: widget.meals,
-                    chosen: _meal,
-                    onChosen: (meal) => setState(() => _meal = meal),
-                  ),
-                ],
+              child: ListenableBuilder(
+                listenable: _input,
+                builder: (context, _) {
+                  final amount = _input.amount;
+                  return ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    children: [
+                      UnitChips(input: _input),
+                      const SizedBox(height: 18),
+                      AmountField(
+                        input: _input,
+                        showError: _showError && amount == null,
+                      ),
+                      const SizedBox(height: 18),
+                      TotalsPreview(
+                        totals: entryTotals(
+                          widget.food.per100g,
+                          amount?.grams ?? 0,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      _MealPicker(
+                        meals: widget.meals,
+                        chosen: _meal,
+                        onChosen: (meal) => setState(() => _meal = meal),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
             Padding(
@@ -154,86 +168,7 @@ class FoodHeading extends StatelessWidget {
   }
 }
 
-/// The grams field between the − and + buttons, which change it by 10 g.
-/// [onChanged] runs after every change, typed or stepped.
-class GramsField extends StatelessWidget {
-  const GramsField({
-    super.key,
-    required this.controller,
-    required this.showError,
-    required this.onChanged,
-  });
-
-  final TextEditingController controller;
-  final bool showError;
-  final VoidCallback onChanged;
-
-  /// Changes the grams by [tenths], or returns null when that would leave
-  /// them invalid.
-  VoidCallback? _step(int tenths) {
-    final grams = parseGrams(controller.text);
-    if (grams == null) return null;
-    final changed = grams + tenths;
-    if (changed <= 0 || changed > 50000) return null;
-    return () {
-      controller.text = formatTenths(changed);
-      onChanged();
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
-      children: [
-        Text(l10n.amount, style: theme.textTheme.titleSmall),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            IconButton(
-              tooltip: l10n.less,
-              style: stepButtonStyle(theme),
-              icon: const Icon(Icons.remove),
-              onPressed: _step(-100),
-            ),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.headlineSmall!.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-                onChanged: (_) => onChanged(),
-                decoration: InputDecoration(
-                  suffixText: l10n.gramsUnit,
-                  suffixStyle: theme.textTheme.bodyLarge!.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  errorText: showError ? l10n.errorGrams : null,
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: l10n.more,
-              style: stepButtonStyle(theme),
-              icon: const Icon(Icons.add),
-              onPressed: _step(100),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// The entry's calories and macros for the grams typed, rounded to whole
+/// The entry's calories and macros for the amount typed, rounded to whole
 /// numbers.
 class TotalsPreview extends StatelessWidget {
   const TotalsPreview({super.key, required this.totals});

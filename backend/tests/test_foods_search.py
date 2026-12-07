@@ -1,3 +1,4 @@
+import json
 from uuid import uuid7
 
 import pytest
@@ -18,17 +19,18 @@ def engine():
 def food_rows(engine):
     ids = []
 
-    def add(name_ar, name_en=None, other_names=None, owner_id=None, **nutrients):
+    def add(name_ar, name_en=None, other_names=None, owner_id=None, **values):
         food_id = uuid7()
         ids.append(food_id)
         with engine.begin() as connection:
             connection.execute(
                 text("""
                     INSERT INTO foods (id, name_ar, name_en, other_names, source,
-                                       source_id, owner_id, calories, protein, carbs, fat)
+                                       source_id, owner_id, calories, protein, carbs, fat,
+                                       units, density)
                     VALUES (:id, :name_ar, :name_en, :other_names,
                             :source, :source_id, :owner_id,
-                            :calories, :protein, :carbs, :fat)
+                            :calories, :protein, :carbs, :fat, CAST(:units AS jsonb), :density)
                 """),
                 {
                     "id": food_id,
@@ -38,10 +40,12 @@ def food_rows(engine):
                     "source": "trainee" if owner_id else "regional",
                     "source_id": None if owner_id else str(food_id),
                     "owner_id": owner_id,
-                    "calories": nutrients.get("calories", 100),
-                    "protein": nutrients.get("protein", 1),
-                    "carbs": nutrients.get("carbs", 2),
-                    "fat": nutrients.get("fat", 3),
+                    "calories": values.get("calories", 100),
+                    "protein": values.get("protein", 1),
+                    "carbs": values.get("carbs", 2),
+                    "fat": values.get("fat", 3),
+                    "units": json.dumps(values.get("units", {})),
+                    "density": values.get("density"),
                 },
             )
         return str(food_id)
@@ -138,7 +142,14 @@ def test_food_search_requires_sign_in_and_returns_rounded_food(
     client, auth_headers, food_rows
 ):
     food_id = food_rows(
-        "مقلوبة", "Maqluba", calories=100.25, protein=1.25, carbs=2.24, fat=3.35
+        "مقلوبة",
+        "Maqluba",
+        calories=100.25,
+        protein=1.25,
+        carbs=2.24,
+        fat=3.35,
+        units={"cup": 240.04, "piece": 50.05},
+        density=1.0305,
     )
 
     assert client.get("/foods", params={"q": "مقلو"}).status_code == 401
@@ -154,6 +165,8 @@ def test_food_search_requires_sign_in_and_returns_rounded_food(
             "protein": 1.3,
             "carbs": 2.2,
             "fat": 3.4,
+            "units": {"cup": 240.0, "piece": 50.1},
+            "density": 1.031,
             "barcode": None,
             "own": False,
             "revision": 0,

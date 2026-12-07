@@ -56,6 +56,9 @@ async def put_food_log_entry(
         "meal_name": body.meal_name,
         "diary_day": body.diary_day,
         "grams": body.grams,
+        "unit": body.unit,
+        "unit_count": body.unit_count,
+        "unit_grams": body.unit_grams,
         "logged_at": body.logged_at,
     }
     for name in NUTRIENTS:

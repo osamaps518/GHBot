@@ -407,12 +407,70 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String unitName(String unit, num count) {
+    String _temp0 = intl.Intl.selectLogic(unit, {
+      'piece': 'حبة',
+      'piece_small': 'حبة صغيرة',
+      'piece_medium': 'حبة متوسطة',
+      'piece_large': 'حبة كبيرة',
+      'slice': 'شريحة',
+      'cup': 'كوب',
+      'glass': 'كأس',
+      'small_cup': 'فنجان',
+      'tablespoon': 'ملعقة كبيرة',
+      'teaspoon': 'ملعقة صغيرة',
+      'serving': 'حصة',
+      'plate': 'صحن',
+      'bowl': 'وعاء',
+      'ladle': 'مغرفة',
+      'loaf': 'رغيف',
+      'sandwich': 'شطيرة',
+      'skewer': 'سيخ',
+      'handful': 'حفنة',
+      'scoop': 'مِكيال',
+      'bar': 'لوح',
+      'packet': 'كيس',
+      'can': 'علبة',
+      'bottle': 'قنينة',
+      'clove': 'فص',
+      'bunch': 'حزمة',
+      'ml': 'مل',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get unitGramsChip => 'غرام';
+
+  @override
+  String get unitMlChip => 'مليلتر';
+
+  @override
   String caloriesPer100g(String calories) {
     return '$calories سعرة لكل 100 غ';
   }
 
   @override
   String get amount => 'الكمية';
+
+  @override
+  String get unit => 'الوحدة';
+
+  @override
+  String entryInUnit(String count, String unit, String grams) {
+    return '$count $unit · $grams';
+  }
+
+  @override
+  String unitWeightHint(String unit, String grams) {
+    return '1 $unit = $grams غ';
+  }
+
+  @override
+  String mlWeightHint(String ml, String grams) {
+    return '$ml مل ≈ $grams غ';
+  }
 
   @override
   String get less => 'أقل';
@@ -431,6 +489,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get errorGrams =>
       'أدخل كمية أكبر من 0 حتى 5000 غ، بمنزلة عشرية واحدة على الأكثر.';
+
+  @override
+  String get errorCount =>
+      'أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، على أن يكون وزنها بعد التقريب إلى 0.1 غ بين 0.1 و5000 غ.';
 
   @override
   String get today => 'اليوم';

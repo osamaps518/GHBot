@@ -342,6 +342,28 @@
       }
     }
   },
+  "unitName": "{unit, select, piece{حبة} piece_small{حبة صغيرة} piece_medium{حبة متوسطة} piece_large{حبة كبيرة} slice{شريحة} cup{كوب} glass{كأس} small_cup{فنجان} tablespoon{ملعقة كبيرة} teaspoon{ملعقة صغيرة} serving{حصة} plate{صحن} bowl{وعاء} ladle{مغرفة} loaf{رغيف} sandwich{شطيرة} skewer{سيخ} handful{حفنة} scoop{مِكيال} bar{لوح} packet{كيس} can{علبة} bottle{قنينة} clove{فص} bunch{حزمة} ml{مل} other{}}",
+  "@unitName": {
+    "description": "A unit's name after its number, as in '2 كوب'. Arabic keeps the singular after any number. Millilitres are the short 'مل'.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "description": "The unit's code, such as cup, or ml."
+      },
+      "count": {
+        "type": "num",
+        "description": "How many units. English pluralises by it; it can have decimals, such as 2.5."
+      }
+    }
+  },
+  "unitGramsChip": "غرام",
+  "@unitGramsChip": {
+    "description": "The grams choice among the unit chips."
+  },
+  "unitMlChip": "مليلتر",
+  "@unitMlChip": {
+    "description": "The millilitres choice among the unit chips."
+  },
   "caloriesPer100g": "{calories} سعرة لكل 100 غ",
   "@caloriesPer100g": {
     "placeholders": {
@@ -352,13 +374,63 @@
     }
   },
   "amount": "الكمية",
+  "unit": "الوحدة",
+  "@unit": {
+    "description": "Over the unit chips on the amount step."
+  },
+  "entryInUnit": "{count} {unit} · {grams}",
+  "@entryInUnit": {
+    "description": "An entry's line on the diary when logged in a unit, as in '2 ملعقة كبيرة · 60 غ'.",
+    "placeholders": {
+      "count": {
+        "type": "String",
+        "description": "How many units, with Western digits and up to 2 decimals."
+      },
+      "unit": {
+        "type": "String",
+        "description": "The unit's name."
+      },
+      "grams": {
+        "type": "String",
+        "description": "The grams with their unit, such as '60 غ'."
+      }
+    }
+  },
+  "unitWeightHint": "1 {unit} = {grams} غ",
+  "@unitWeightHint": {
+    "description": "Under the amount field: what one of the unit weighs, as in '1 كوب = 245 غ'.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "description": "The unit's name."
+      },
+      "grams": {
+        "type": "String",
+        "description": "Grams per unit, with Western digits and at most 3 decimals, none trailing."
+      }
+    }
+  },
+  "mlWeightHint": "{ml} مل ≈ {grams} غ",
+  "@mlWeightHint": {
+    "description": "Under the amount field in millilitres: what the typed millilitres weigh, as in '250 مل ≈ 258 غ'.",
+    "placeholders": {
+      "ml": {
+        "type": "String",
+        "description": "The millilitres typed, with Western digits."
+      },
+      "grams": {
+        "type": "String",
+        "description": "Their weight in whole grams, with Western digits."
+      }
+    }
+  },
   "less": "أقل",
   "@less": {
-    "description": "The − button: 10 g less."
+    "description": "The − button: half a unit, 10 g or 10 ml less."
   },
   "more": "أكثر",
   "@more": {
-    "description": "The + button: 10 g more."
+    "description": "The + button: half a unit, 10 g or 10 ml more."
   },
   "meal": "الوجبة",
   "logButton": "إضافة إلى {meal}",
@@ -374,6 +446,10 @@
   "errorGrams": "أدخل كمية أكبر من 0 حتى 5000 غ، بمنزلة عشرية واحدة على الأكثر.",
   "@errorGrams": {
     "description": "The server's grams rules: greater than 0, at most 5000, at most 1 decimal."
+  },
+  "errorCount": "أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، على أن يكون وزنها بعد التقريب إلى 0.1 غ بين 0.1 و5000 غ.",
+  "@errorCount": {
+    "description": "The server's rules for a count of a unit or millilitres: greater than 0, at most 2 decimals, and a weight that rounds to 0.1 to 5000 g."
   },
   "today": "اليوم",
   "yesterday": "أمس",

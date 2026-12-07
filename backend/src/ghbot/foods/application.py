@@ -112,9 +112,11 @@ async def changed_foods(
     return [dict(row) for row in (await session.execute(statement)).mappings().all()]
 
 
-def rounded(column: InstrumentedAttribute[float]) -> ColumnElement[Decimal]:
+def rounded(
+    column: InstrumentedAttribute[float | None], digits: int = 1
+) -> ColumnElement[Decimal]:
     """Round a stored double using PostgreSQL numeric half-up rules."""
-    return func.round(cast(column, Numeric), 1)
+    return func.round(cast(column, Numeric), digits)
 
 
 def visible_foods(user_id: UUID) -> Select[tuple[Food]]:
@@ -130,6 +132,8 @@ _SENT_COLUMNS = (
     rounded(Food.protein).label("protein"),
     rounded(Food.carbs).label("carbs"),
     rounded(Food.fat).label("fat"),
+    Food.units,
+    rounded(Food.density, 3).label("density"),
     Food.barcode,
     Food.owner_id.is_not(None).label("own"),
     Food.revision,

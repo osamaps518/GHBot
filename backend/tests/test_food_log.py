@@ -16,8 +16,9 @@ def food(engine):
     with engine.begin() as connection:
         connection.execute(
             text("""INSERT INTO foods (id, name_ar, source, source_id, calories,
-                     protein, carbs, fat) VALUES (:id, 'أرز', 'regional', :source,
-                     130, 2.7, 28.2, 0.3)"""),
+                     protein, carbs, fat, units, density)
+                     VALUES (:id, 'أرز', 'regional', :source, 130, 2.7, 28.2, 0.3,
+                     '{"cup": 240.04, "piece": 50.05}', 1.0305)"""),
             {"id": food_id, "source": str(food_id)},
         )
     yield str(food_id)
@@ -59,6 +60,15 @@ def entry(food):
     }
 
 
+def entry_at_grams(food, grams):
+    return {
+        **entry(food),
+        "grams": grams,
+        "per_100g": {"calories": 100.0, "protein": 0.0, "carbs": 0.0, "fat": 0.0},
+        "totals": {"calories": grams, "protein": 0.0, "carbs": 0.0, "fat": 0.0},
+    }
+
+
 def test_full_pull_returns_owned_entries_and_used_food(client, auth_headers, food):
     headers = auth_headers()
     item_id = str(uuid7())
@@ -70,6 +80,11 @@ def test_full_pull_returns_owned_entries_and_used_food(client, auth_headers, foo
 
     assert response.status_code == 200
     assert response.json()["entries"] == [saved]
+    assert {key: saved[key] for key in ("unit", "unit_count", "unit_grams")} == {
+        "unit": None,
+        "unit_count": None,
+        "unit_grams": None,
+    }
     assert response.json()["foods"] == [
         {
             "id": food,
@@ -79,6 +94,8 @@ def test_full_pull_returns_owned_entries_and_used_food(client, auth_headers, foo
             "protein": 2.7,
             "carbs": 28.2,
             "fat": 0.3,
+            "units": {"cup": 240.0, "piece": 50.1},
+            "density": 1.031,
             "barcode": None,
             "own": False,
             "revision": 0,
@@ -276,6 +293,9 @@ def test_put_creates_entry_and_repeat_returns_same_row(client, auth_headers, foo
         "id": item_id,
         "deleted": False,
         **body,
+        "unit": None,
+        "unit_count": None,
+        "unit_grams": None,
         "logged_at": "2026-11-22T12:00:00Z",
     }
 
@@ -348,12 +368,92 @@ def test_delete_before_put_records_tombstone(client, auth_headers, food):
         "meal_name": None,
         "diary_day": None,
         "grams": None,
+        "unit": None,
+        "unit_count": None,
+        "unit_grams": None,
         "logged_at": None,
         "per_100g": None,
         "totals": None,
     }
     assert late.status_code == 200
     assert late.json() == deleted.json()
+
+
+@pytest.mark.parametrize(
+    ("unit", "count", "unit_grams", "grams"),
+    [
+        ("cup", 2, 245, 490.0),
+        ("tablespoon", 0.5, 16.7, 8.4),
+        ("ml", 250, 1.031, 257.8),
+        ("piece", 1.25, 123, 153.8),
+        ("ml", 5500, 0.879, 4834.5),
+        ("ml", 5000000, 0.001, 5000.0),
+        ("piece", 0.01, 500000, 5000.0),
+    ],
+)
+def test_entry_round_trips_with_its_unit(
+    client, auth_headers, food, unit, count, unit_grams, grams
+):
+    headers = auth_headers()
+    amount = {"unit": unit, "unit_count": count, "unit_grams": unit_grams}
+
+    saved = client.put(
+        f"/me/food-log/entries/{uuid7()}",
+        headers=headers,
+        json={**entry_at_grams(food, grams), **amount},
+    )
+    assert saved.status_code == 201
+    assert {key: saved.json()[key] for key in amount} == amount
+    assert saved.json()["grams"] == grams
+
+    pulled = client.get("/me/food-log/changes", headers=headers)
+    assert pulled.status_code == 200
+    assert pulled.json()["entries"] == [saved.json()]
+
+
+@pytest.mark.parametrize(
+    ("amount", "grams"),
+    [
+        ({"unit": "cup", "unit_count": 2, "unit_grams": 245}, 491.0),
+        ({"unit": "tablespoon", "unit_count": 0.5, "unit_grams": 16.7}, 8.3),
+        ({"unit": "spoon", "unit_count": 2, "unit_grams": 245}, 490.0),
+        ({"unit": "cup", "unit_count": 2}, 490.0),
+        ({"unit": "ml", "unit_count": 0.01, "unit_grams": 0.998}, 0.0),
+        ({"unit": "ml", "unit_count": 10**30, "unit_grams": 1}, 490.0),
+        ({"unit": "cup", "unit_count": 2.001, "unit_grams": 245}, 490.2),
+        ({"unit": "cup", "unit_count": 2, "unit_grams": 245.0001}, 490.0),
+    ],
+)
+def test_entry_refuses_invalid_unit_amount(client, auth_headers, food, amount, grams):
+    response = client.put(
+        f"/me/food-log/entries/{uuid7()}",
+        headers=auth_headers(),
+        json={**entry_at_grams(food, grams), **amount},
+    )
+
+    assert response.status_code == 422
+
+
+def test_newer_revision_in_grams_clears_the_stored_unit(client, auth_headers, food):
+    headers = auth_headers()
+    url = f"/me/food-log/entries/{uuid7()}"
+    in_cups = {
+        **entry_at_grams(food, 490.0),
+        "unit": "cup",
+        "unit_count": 2,
+        "unit_grams": 245,
+    }
+    assert client.put(url, headers=headers, json=in_cups).status_code == 201
+
+    saved = client.put(url, headers=headers, json={**entry(food), "revision": 2})
+    assert saved.status_code == 200
+    cleared = {"unit": None, "unit_count": None, "unit_grams": None}
+    assert {key: saved.json()[key] for key in cleared} == cleared
+    assert saved.json()["grams"] == 150.0
+
+    pulled = client.get("/me/food-log/changes", headers=headers)
+    assert pulled.status_code == 200
+    assert pulled.json()["entries"] == [saved.json()]
 
 
 @pytest.mark.parametrize(

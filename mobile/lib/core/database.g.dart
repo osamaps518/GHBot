@@ -1052,6 +1052,27 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  @override
+  late final GeneratedColumnWithTypeConverter<Map<String, int>, String> units =
+      GeneratedColumn<String>(
+        'units',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('{}'),
+      ).withConverter<Map<String, int>>($FoodTableTable.$converterunits);
+  static const VerificationMeta _densityMeta = const VerificationMeta(
+    'density',
+  );
+  @override
+  late final GeneratedColumn<int> density = GeneratedColumn<int>(
+    'density',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _ownMeta = const VerificationMeta('own');
   @override
   late final GeneratedColumn<bool> own = GeneratedColumn<bool>(
@@ -1124,6 +1145,8 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
     proteinPer100g,
     carbsPer100g,
     fatPer100g,
+    units,
+    density,
     own,
     barcode,
     revision,
@@ -1203,6 +1226,12 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
     } else if (isInserting) {
       context.missing(_fatPer100gMeta);
     }
+    if (data.containsKey('density')) {
+      context.handle(
+        _densityMeta,
+        density.isAcceptableOrUnknown(data['density']!, _densityMeta),
+      );
+    }
     if (data.containsKey('own')) {
       context.handle(
         _ownMeta,
@@ -1273,6 +1302,16 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
         DriftSqlType.int,
         data['${effectivePrefix}fat_per_100g'],
       )!,
+      units: $FoodTableTable.$converterunits.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}units'],
+        )!,
+      ),
+      density: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}density'],
+      ),
       own: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}own'],
@@ -1300,6 +1339,9 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
   $FoodTableTable createAlias(String alias) {
     return $FoodTableTable(attachedDatabase, alias);
   }
+
+  static TypeConverter<Map<String, int>, String> $converterunits =
+      const UnitsConverter();
 }
 
 class FoodTableCompanion extends UpdateCompanion<Food> {
@@ -1310,6 +1352,8 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
   final Value<int> proteinPer100g;
   final Value<int> carbsPer100g;
   final Value<int> fatPer100g;
+  final Value<Map<String, int>> units;
+  final Value<int?> density;
   final Value<bool> own;
   final Value<String?> barcode;
   final Value<int> revision;
@@ -1324,6 +1368,8 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     this.proteinPer100g = const Value.absent(),
     this.carbsPer100g = const Value.absent(),
     this.fatPer100g = const Value.absent(),
+    this.units = const Value.absent(),
+    this.density = const Value.absent(),
     this.own = const Value.absent(),
     this.barcode = const Value.absent(),
     this.revision = const Value.absent(),
@@ -1339,6 +1385,8 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     required int proteinPer100g,
     required int carbsPer100g,
     required int fatPer100g,
+    this.units = const Value.absent(),
+    this.density = const Value.absent(),
     this.own = const Value.absent(),
     this.barcode = const Value.absent(),
     this.revision = const Value.absent(),
@@ -1358,6 +1406,8 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     Expression<int>? proteinPer100g,
     Expression<int>? carbsPer100g,
     Expression<int>? fatPer100g,
+    Expression<String>? units,
+    Expression<int>? density,
     Expression<bool>? own,
     Expression<String>? barcode,
     Expression<int>? revision,
@@ -1373,6 +1423,8 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
       if (proteinPer100g != null) 'protein_per_100g': proteinPer100g,
       if (carbsPer100g != null) 'carbs_per_100g': carbsPer100g,
       if (fatPer100g != null) 'fat_per_100g': fatPer100g,
+      if (units != null) 'units': units,
+      if (density != null) 'density': density,
       if (own != null) 'own': own,
       if (barcode != null) 'barcode': barcode,
       if (revision != null) 'revision': revision,
@@ -1390,6 +1442,8 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     Value<int>? proteinPer100g,
     Value<int>? carbsPer100g,
     Value<int>? fatPer100g,
+    Value<Map<String, int>>? units,
+    Value<int?>? density,
     Value<bool>? own,
     Value<String?>? barcode,
     Value<int>? revision,
@@ -1405,6 +1459,8 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
       proteinPer100g: proteinPer100g ?? this.proteinPer100g,
       carbsPer100g: carbsPer100g ?? this.carbsPer100g,
       fatPer100g: fatPer100g ?? this.fatPer100g,
+      units: units ?? this.units,
+      density: density ?? this.density,
       own: own ?? this.own,
       barcode: barcode ?? this.barcode,
       revision: revision ?? this.revision,
@@ -1438,6 +1494,14 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     if (fatPer100g.present) {
       map['fat_per_100g'] = Variable<int>(fatPer100g.value);
     }
+    if (units.present) {
+      map['units'] = Variable<String>(
+        $FoodTableTable.$converterunits.toSql(units.value),
+      );
+    }
+    if (density.present) {
+      map['density'] = Variable<int>(density.value);
+    }
     if (own.present) {
       map['own'] = Variable<bool>(own.value);
     }
@@ -1469,6 +1533,8 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
           ..write('proteinPer100g: $proteinPer100g, ')
           ..write('carbsPer100g: $carbsPer100g, ')
           ..write('fatPer100g: $fatPer100g, ')
+          ..write('units: $units, ')
+          ..write('density: $density, ')
           ..write('own: $own, ')
           ..write('barcode: $barcode, ')
           ..write('revision: $revision, ')
@@ -1543,6 +1609,37 @@ class $FoodLogEntryTableTable extends FoodLogEntryTable
     false,
     type: DriftSqlType.int,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  @override
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unitCountMeta = const VerificationMeta(
+    'unitCount',
+  );
+  @override
+  late final GeneratedColumn<int> unitCount = GeneratedColumn<int>(
+    'unit_count',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _unitGramsMeta = const VerificationMeta(
+    'unitGrams',
+  );
+  @override
+  late final GeneratedColumn<int> unitGrams = GeneratedColumn<int>(
+    'unit_grams',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _caloriesPer100gMeta = const VerificationMeta(
     'caloriesPer100g',
@@ -1701,6 +1798,9 @@ class $FoodLogEntryTableTable extends FoodLogEntryTable
     mealName,
     diaryDay,
     grams,
+    unit,
+    unitCount,
+    unitGrams,
     caloriesPer100g,
     proteinPer100g,
     carbsPer100g,
@@ -1761,6 +1861,24 @@ class $FoodLogEntryTableTable extends FoodLogEntryTable
       );
     } else if (isInserting) {
       context.missing(_gramsMeta);
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    }
+    if (data.containsKey('unit_count')) {
+      context.handle(
+        _unitCountMeta,
+        unitCount.isAcceptableOrUnknown(data['unit_count']!, _unitCountMeta),
+      );
+    }
+    if (data.containsKey('unit_grams')) {
+      context.handle(
+        _unitGramsMeta,
+        unitGrams.isAcceptableOrUnknown(data['unit_grams']!, _unitGramsMeta),
+      );
     }
     if (data.containsKey('calories_per_100g')) {
       context.handle(
@@ -1908,6 +2026,18 @@ class $FoodLogEntryTableTable extends FoodLogEntryTable
         DriftSqlType.int,
         data['${effectivePrefix}grams'],
       )!,
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      ),
+      unitCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unit_count'],
+      ),
+      unitGrams: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}unit_grams'],
+      ),
       caloriesPer100g: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}calories_per_100g'],
@@ -1979,6 +2109,9 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
   final Value<String?> mealName;
   final Value<String> diaryDay;
   final Value<int> grams;
+  final Value<String?> unit;
+  final Value<int?> unitCount;
+  final Value<int?> unitGrams;
   final Value<int> caloriesPer100g;
   final Value<int> proteinPer100g;
   final Value<int> carbsPer100g;
@@ -2000,6 +2133,9 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
     this.mealName = const Value.absent(),
     this.diaryDay = const Value.absent(),
     this.grams = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.unitCount = const Value.absent(),
+    this.unitGrams = const Value.absent(),
     this.caloriesPer100g = const Value.absent(),
     this.proteinPer100g = const Value.absent(),
     this.carbsPer100g = const Value.absent(),
@@ -2022,6 +2158,9 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
     this.mealName = const Value.absent(),
     required String diaryDay,
     required int grams,
+    this.unit = const Value.absent(),
+    this.unitCount = const Value.absent(),
+    this.unitGrams = const Value.absent(),
     required int caloriesPer100g,
     required int proteinPer100g,
     required int carbsPer100g,
@@ -2057,6 +2196,9 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
     Expression<String>? mealName,
     Expression<String>? diaryDay,
     Expression<int>? grams,
+    Expression<String>? unit,
+    Expression<int>? unitCount,
+    Expression<int>? unitGrams,
     Expression<int>? caloriesPer100g,
     Expression<int>? proteinPer100g,
     Expression<int>? carbsPer100g,
@@ -2079,6 +2221,9 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
       if (mealName != null) 'meal_name': mealName,
       if (diaryDay != null) 'diary_day': diaryDay,
       if (grams != null) 'grams': grams,
+      if (unit != null) 'unit': unit,
+      if (unitCount != null) 'unit_count': unitCount,
+      if (unitGrams != null) 'unit_grams': unitGrams,
       if (caloriesPer100g != null) 'calories_per_100g': caloriesPer100g,
       if (proteinPer100g != null) 'protein_per_100g': proteinPer100g,
       if (carbsPer100g != null) 'carbs_per_100g': carbsPer100g,
@@ -2103,6 +2248,9 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
     Value<String?>? mealName,
     Value<String>? diaryDay,
     Value<int>? grams,
+    Value<String?>? unit,
+    Value<int?>? unitCount,
+    Value<int?>? unitGrams,
     Value<int>? caloriesPer100g,
     Value<int>? proteinPer100g,
     Value<int>? carbsPer100g,
@@ -2125,6 +2273,9 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
       mealName: mealName ?? this.mealName,
       diaryDay: diaryDay ?? this.diaryDay,
       grams: grams ?? this.grams,
+      unit: unit ?? this.unit,
+      unitCount: unitCount ?? this.unitCount,
+      unitGrams: unitGrams ?? this.unitGrams,
       caloriesPer100g: caloriesPer100g ?? this.caloriesPer100g,
       proteinPer100g: proteinPer100g ?? this.proteinPer100g,
       carbsPer100g: carbsPer100g ?? this.carbsPer100g,
@@ -2164,6 +2315,15 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
     }
     if (grams.present) {
       map['grams'] = Variable<int>(grams.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (unitCount.present) {
+      map['unit_count'] = Variable<int>(unitCount.value);
+    }
+    if (unitGrams.present) {
+      map['unit_grams'] = Variable<int>(unitGrams.value);
     }
     if (caloriesPer100g.present) {
       map['calories_per_100g'] = Variable<int>(caloriesPer100g.value);
@@ -2219,6 +2379,9 @@ class FoodLogEntryTableCompanion extends UpdateCompanion<FoodLogEntry> {
           ..write('mealName: $mealName, ')
           ..write('diaryDay: $diaryDay, ')
           ..write('grams: $grams, ')
+          ..write('unit: $unit, ')
+          ..write('unitCount: $unitCount, ')
+          ..write('unitGrams: $unitGrams, ')
           ..write('caloriesPer100g: $caloriesPer100g, ')
           ..write('proteinPer100g: $proteinPer100g, ')
           ..write('carbsPer100g: $carbsPer100g, ')
@@ -3101,6 +3264,8 @@ typedef $$FoodTableTableCreateCompanionBuilder = FoodTableCompanion Function({
   required int proteinPer100g,
   required int carbsPer100g,
   required int fatPer100g,
+  Value<Map<String, int>> units,
+  Value<int?> density,
   Value<bool> own,
   Value<String?> barcode,
   Value<int> revision,
@@ -3116,6 +3281,8 @@ typedef $$FoodTableTableUpdateCompanionBuilder = FoodTableCompanion Function({
   Value<int> proteinPer100g,
   Value<int> carbsPer100g,
   Value<int> fatPer100g,
+  Value<Map<String, int>> units,
+  Value<int?> density,
   Value<bool> own,
   Value<String?> barcode,
   Value<int> revision,
@@ -3165,6 +3332,17 @@ class $$FoodTableTableFilterComposer
 
   ColumnFilters<int> get fatPer100g => $composableBuilder(
     column: $table.fatPer100g,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Map<String, int>, Map<String, int>, String>
+  get units => $composableBuilder(
+    column: $table.units,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get density => $composableBuilder(
+    column: $table.density,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3238,6 +3416,16 @@ class $$FoodTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get units => $composableBuilder(
+    column: $table.units,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get density => $composableBuilder(
+    column: $table.density,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get own => $composableBuilder(
     column: $table.own,
     builder: (column) => ColumnOrderings(column),
@@ -3302,6 +3490,12 @@ class $$FoodTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumnWithTypeConverter<Map<String, int>, String> get units =>
+      $composableBuilder(column: $table.units, builder: (column) => column);
+
+  GeneratedColumn<int> get density =>
+      $composableBuilder(column: $table.density, builder: (column) => column);
+
   GeneratedColumn<bool> get own =>
       $composableBuilder(column: $table.own, builder: (column) => column);
 
@@ -3355,6 +3549,8 @@ class $$FoodTableTableTableManager
                 Value<int> proteinPer100g = const Value.absent(),
                 Value<int> carbsPer100g = const Value.absent(),
                 Value<int> fatPer100g = const Value.absent(),
+                Value<Map<String, int>> units = const Value.absent(),
+                Value<int?> density = const Value.absent(),
                 Value<bool> own = const Value.absent(),
                 Value<String?> barcode = const Value.absent(),
                 Value<int> revision = const Value.absent(),
@@ -3369,6 +3565,8 @@ class $$FoodTableTableTableManager
                 proteinPer100g: proteinPer100g,
                 carbsPer100g: carbsPer100g,
                 fatPer100g: fatPer100g,
+                units: units,
+                density: density,
                 own: own,
                 barcode: barcode,
                 revision: revision,
@@ -3385,6 +3583,8 @@ class $$FoodTableTableTableManager
                 required int proteinPer100g,
                 required int carbsPer100g,
                 required int fatPer100g,
+                Value<Map<String, int>> units = const Value.absent(),
+                Value<int?> density = const Value.absent(),
                 Value<bool> own = const Value.absent(),
                 Value<String?> barcode = const Value.absent(),
                 Value<int> revision = const Value.absent(),
@@ -3399,6 +3599,8 @@ class $$FoodTableTableTableManager
                 proteinPer100g: proteinPer100g,
                 carbsPer100g: carbsPer100g,
                 fatPer100g: fatPer100g,
+                units: units,
+                density: density,
                 own: own,
                 barcode: barcode,
                 revision: revision,
@@ -3445,6 +3647,9 @@ typedef $$FoodLogEntryTableTableCreateCompanionBuilder =
       Value<String?> mealName,
       required String diaryDay,
       required int grams,
+      Value<String?> unit,
+      Value<int?> unitCount,
+      Value<int?> unitGrams,
       required int caloriesPer100g,
       required int proteinPer100g,
       required int carbsPer100g,
@@ -3468,6 +3673,9 @@ typedef $$FoodLogEntryTableTableUpdateCompanionBuilder =
       Value<String?> mealName,
       Value<String> diaryDay,
       Value<int> grams,
+      Value<String?> unit,
+      Value<int?> unitCount,
+      Value<int?> unitGrams,
       Value<int> caloriesPer100g,
       Value<int> proteinPer100g,
       Value<int> carbsPer100g,
@@ -3521,6 +3729,21 @@ class $$FoodLogEntryTableTableFilterComposer
 
   ColumnFilters<int> get grams => $composableBuilder(
     column: $table.grams,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unitCount => $composableBuilder(
+    column: $table.unitCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get unitGrams => $composableBuilder(
+    column: $table.unitGrams,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3629,6 +3852,21 @@ class $$FoodLogEntryTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get unitCount => $composableBuilder(
+    column: $table.unitCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get unitGrams => $composableBuilder(
+    column: $table.unitGrams,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get caloriesPer100g => $composableBuilder(
     column: $table.caloriesPer100g,
     builder: (column) => ColumnOrderings(column),
@@ -3721,6 +3959,15 @@ class $$FoodLogEntryTableTableAnnotationComposer
 
   GeneratedColumn<int> get grams =>
       $composableBuilder(column: $table.grams, builder: (column) => column);
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<int> get unitCount =>
+      $composableBuilder(column: $table.unitCount, builder: (column) => column);
+
+  GeneratedColumn<int> get unitGrams =>
+      $composableBuilder(column: $table.unitGrams, builder: (column) => column);
 
   GeneratedColumn<int> get caloriesPer100g => $composableBuilder(
     column: $table.caloriesPer100g,
@@ -3818,6 +4065,9 @@ class $$FoodLogEntryTableTableTableManager
                 Value<String?> mealName = const Value.absent(),
                 Value<String> diaryDay = const Value.absent(),
                 Value<int> grams = const Value.absent(),
+                Value<String?> unit = const Value.absent(),
+                Value<int?> unitCount = const Value.absent(),
+                Value<int?> unitGrams = const Value.absent(),
                 Value<int> caloriesPer100g = const Value.absent(),
                 Value<int> proteinPer100g = const Value.absent(),
                 Value<int> carbsPer100g = const Value.absent(),
@@ -3839,6 +4089,9 @@ class $$FoodLogEntryTableTableTableManager
                 mealName: mealName,
                 diaryDay: diaryDay,
                 grams: grams,
+                unit: unit,
+                unitCount: unitCount,
+                unitGrams: unitGrams,
                 caloriesPer100g: caloriesPer100g,
                 proteinPer100g: proteinPer100g,
                 carbsPer100g: carbsPer100g,
@@ -3862,6 +4115,9 @@ class $$FoodLogEntryTableTableTableManager
                 Value<String?> mealName = const Value.absent(),
                 required String diaryDay,
                 required int grams,
+                Value<String?> unit = const Value.absent(),
+                Value<int?> unitCount = const Value.absent(),
+                Value<int?> unitGrams = const Value.absent(),
                 required int caloriesPer100g,
                 required int proteinPer100g,
                 required int carbsPer100g,
@@ -3883,6 +4139,9 @@ class $$FoodLogEntryTableTableTableManager
                 mealName: mealName,
                 diaryDay: diaryDay,
                 grams: grams,
+                unit: unit,
+                unitCount: unitCount,
+                unitGrams: unitGrams,
                 caloriesPer100g: caloriesPer100g,
                 proteinPer100g: proteinPer100g,
                 carbsPer100g: carbsPer100g,
