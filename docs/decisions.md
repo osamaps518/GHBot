@@ -575,7 +575,7 @@ products. We don't: it is a request, not a license term, and trainees' own foods
 are their private data.
 
 **Checklist for #54 and #56**
-- [ ] #54: the seed README names FoodData Central as the source of the USDA file,
+- [x] #54: the seed README names FoodData Central as the source of the USDA file,
   with the data type, the release, its CC0 license and the suggested citation:
   "U.S. Department of Agriculture, Agricultural Research Service. FoodData
   Central, <year>. fdc.nal.usda.gov."

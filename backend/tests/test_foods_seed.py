@@ -324,7 +324,7 @@ def test_seed_commits_each_file_before_next_file_fails(tmp_path):
 @pytest.mark.parametrize(
     ("bad_change", "expected"),
     [
-        ({"units": "bowl=200"}, "unknown unit code"),
+        ({"units": "unknown=200"}, "unknown unit code"),
         ({"name_ar": ""}, "Arabic name is required"),
         ({"calories": "NaN"}, "finite nonnegative number"),
         ({"calories": "-1"}, "finite nonnegative number"),
