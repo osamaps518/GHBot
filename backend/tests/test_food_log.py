@@ -16,8 +16,9 @@ def food(engine):
     with engine.begin() as connection:
         connection.execute(
             text("""INSERT INTO foods (id, name_ar, source, source_id, calories,
-                     protein, carbs, fat) VALUES (:id, 'أرز', 'regional', :source,
-                     130, 2.7, 28.2, 0.3)"""),
+                     protein, carbs, fat, units, density)
+                     VALUES (:id, 'أرز', 'regional', :source, 130, 2.7, 28.2, 0.3,
+                     '{"cup": 240.04, "piece": 50.05}', 1.0305)"""),
             {"id": food_id, "source": str(food_id)},
         )
     yield str(food_id)
@@ -79,6 +80,8 @@ def test_full_pull_returns_owned_entries_and_used_food(client, auth_headers, foo
             "protein": 2.7,
             "carbs": 28.2,
             "fat": 0.3,
+            "units": {"cup": 240.0, "piece": 50.1},
+            "density": 1.031,
             "barcode": None,
             "own": False,
             "revision": 0,
