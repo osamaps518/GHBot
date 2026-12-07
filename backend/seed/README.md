@@ -39,7 +39,7 @@ USDA publishes these data under
 U.S. Department of Agriculture, Agricultural Research Service.
 FoodData Central, 2019. fdc.nal.usda.gov.
 
-Vegetable piece weights use U.S. sizes (a cucumber is 301 g). See #107.
+Piece weights use U.S. sizes (a cucumber is 301 g). See #107.
 
 ## open_food_facts.csv
 
