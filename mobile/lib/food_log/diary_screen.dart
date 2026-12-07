@@ -689,9 +689,23 @@ class _MealCard extends StatelessWidget {
   }
 }
 
-/// An entry's food, grams and calories. One waiting to sync has a clock by
+/// What [entry] was logged with: "2 cups · 490 g" for a unit, "490 g" for
+/// grams.
+String _amountText(AppLocalizations l10n, FoodLogEntry entry) {
+  final grams = '${formatTenths(entry.grams)} ${l10n.gramsUnit}';
+  final unit = entry.unit;
+  final count = entry.unitCount;
+  if (unit == null || count == null) return grams;
+  return l10n.entryInUnit(
+    formatHundredths(count),
+    l10n.unitName(unit, count / 100),
+    grams,
+  );
+}
+
+/// An entry's food, amount and calories. One waiting to sync has a clock by
 /// its calories. One the server refused is tinted and says so in place of
-/// its grams, with an error mark.
+/// its amount, with an error mark.
 class _EntryTile extends StatelessWidget {
   const _EntryTile({required this.logged, required this.onTap});
 
@@ -720,7 +734,7 @@ class _EntryTile extends StatelessWidget {
               l10n.entryRefused,
               style: theme.textTheme.bodyMedium!.copyWith(color: colors.error),
             )
-          : Text('${formatTenths(entry.grams)} ${l10n.gramsUnit}'),
+          : Text(_amountText(l10n, entry)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 6,

@@ -605,6 +605,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unit => 'Unit';
 
   @override
+  String entryInUnit(String count, String unit, String grams) {
+    return '$count $unit · $grams';
+  }
+
+  @override
   String unitWeightHint(String unit, String grams) {
     return '1 $unit = $grams g';
   }

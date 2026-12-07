@@ -692,6 +692,12 @@ abstract class AppLocalizations {
   /// **'الوحدة'**
   String get unit;
 
+  /// An entry's line on the diary when logged in a unit, as in '2 ملعقة كبيرة · 60 غ'.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count} {unit} · {grams}'**
+  String entryInUnit(String count, String unit, String grams);
+
   /// Under the amount field: what one of the unit weighs, as in '1 كوب = 245 غ'.
   ///
   /// In ar, this message translates to:

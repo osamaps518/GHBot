@@ -197,6 +197,40 @@ void main() {
     expect(_inMeal(breakfast, find.text(english.noEntries)), findsOne);
   });
 
+  testWidgets('an entry logged in a unit shows its count and unit before its '
+      'grams; one in grams shows grams only', (tester) async {
+    final database = await _pumpDiary(tester);
+    final milk = Food.fromJson({
+      ...riceJson,
+      'id': 'milk',
+      'name_en': 'Milk',
+      'units': {'cup': 245.0},
+      'density': 1.031,
+    });
+    final now = DateTime.now();
+    for (final (food, amount) in [
+      (milk, EntryAmount.unit('cup', 250, 245000)),
+      (milk, EntryAmount.unit('cup', 100, 245000)),
+      (milk, EntryAmount.unit(mlUnit, 25000, 1031)),
+      (Food.fromJson(riceJson), const EntryAmount.grams(1500)),
+    ]) {
+      await database.logEntry(
+        food: food,
+        meal: const DiaryMeal(Meal.lunch),
+        amount: amount,
+        diaryDay: diaryDayOf(now),
+        loggedAt: now,
+      );
+    }
+    await tester.pumpAndSettle();
+
+    await _scrollTo(tester, find.text('150 ${english.gramsUnit}'));
+    expect(find.text('2.5 cups · 612.5 g'), findsOneWidget);
+    expect(find.text('1 cup · 245 g'), findsOneWidget);
+    expect(find.text('250 ml · 257.8 g'), findsOneWidget);
+    expect(find.text('150 ${english.gramsUnit}'), findsOneWidget);
+  });
+
   testWidgets("a meal's Add food logs into that meal, and the entry shows at "
       'once', (tester) async {
     await _pumpDiary(tester);

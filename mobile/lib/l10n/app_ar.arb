@@ -378,6 +378,24 @@
   "@unit": {
     "description": "Over the unit chips on the amount step."
   },
+  "entryInUnit": "{count} {unit} · {grams}",
+  "@entryInUnit": {
+    "description": "An entry's line on the diary when logged in a unit, as in '2 ملعقة كبيرة · 60 غ'.",
+    "placeholders": {
+      "count": {
+        "type": "String",
+        "description": "How many units, with Western digits and up to 2 decimals."
+      },
+      "unit": {
+        "type": "String",
+        "description": "The unit's name."
+      },
+      "grams": {
+        "type": "String",
+        "description": "The grams with their unit, such as '60 غ'."
+      }
+    }
+  },
   "unitWeightHint": "1 {unit} = {grams} غ",
   "@unitWeightHint": {
     "description": "Under the amount field: what one of the unit weighs, as in '1 كوب = 245 غ'.",
