@@ -124,7 +124,9 @@ class UnitChips extends StatelessWidget {
                     final code => l10n.unitName(code, 1),
                   }),
                   selected: choice == input.chosen,
-                  onSelected: (_) => input.choose(choice),
+                  onSelected: (_) {
+                    if (choice != input.chosen) input.choose(choice);
+                  },
                 ),
             ],
           ),

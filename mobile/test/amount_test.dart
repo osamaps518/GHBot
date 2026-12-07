@@ -223,6 +223,20 @@ void main() {
     }
   });
 
+  testWidgets('tapping the chosen unit again keeps what was typed', (
+    tester,
+  ) async {
+    await _pumpAmount(tester, _memoryDatabase(), food: _milk);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'cup'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), '3');
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'cup'));
+    await tester.pump();
+
+    expect(find.text('3'), findsOneWidget);
+  });
+
   testWidgets('offers the food\'s units in order, then grams, then ml with '
       'a density', (tester) async {
     await _pumpAmount(tester, _memoryDatabase(), food: _milk);
