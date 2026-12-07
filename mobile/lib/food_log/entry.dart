@@ -77,12 +77,44 @@ int? parseGrams(String typed) {
   return tenths > 0 && tenths <= 50000 ? tenths : null;
 }
 
+/// The grams in [count] hundredths of a unit weighing [unitGrams]
+/// thousandths of a gram each, in tenths, rounded half up (decision 30):
+/// 2 cups of 245 g is `gramsOf(200, 245000)`, 4900.
+int gramsOf(int count, int unitGrams) => (count * unitGrams + 5000) ~/ 10000;
+
+/// How much was logged: grams alone, or a count of a unit.
+class EntryAmount {
+  const EntryAmount.grams(this.grams)
+    : unit = null,
+      count = null,
+      unitGrams = null;
+
+  /// [count] hundredths of [unit], each weighing [unitGrams] thousandths of
+  /// a gram. The grams follow from them.
+  EntryAmount.unit(String this.unit, int this.count, int this.unitGrams)
+    : grams = gramsOf(count, unitGrams);
+
+  /// A code from [unitCodes], [mlUnit], or null for grams.
+  final String? unit;
+
+  /// How many units, in hundredths. Set when [unit] is.
+  final int? count;
+
+  /// Grams per unit, in thousandths. Set when [unit] is.
+  final int? unitGrams;
+
+  /// The grams logged, in tenths.
+  final int grams;
+}
+
 /// Whether the server would accept an entry with these values (#60). The
-/// phone checks before every save (decision 31). All numbers are in tenths.
+/// phone checks before every save (decision 31). Grams and totals are in
+/// tenths. A unit must be one the app has a name for, with a count and a
+/// weight per unit that are positive; its grams always follow from them.
 bool passesServerChecks({
   required Meal meal,
   required String? mealName,
-  required int grams,
+  required EntryAmount amount,
   required Nutrients per100g,
   required Nutrients totals,
 }) {
@@ -93,8 +125,14 @@ bool passesServerChecks({
             mealName.trim().isNotEmpty &&
             !mealName.contains('\u0000')
       : mealName == null;
+  final grams = amount.grams;
+  final unit = amount.unit;
   final expected = entryTotals(per100g, grams);
-  return grams > 0 &&
+  return (unit == null ||
+          ((unit == mlUnit || unitCodes.contains(unit)) &&
+              amount.count! >= 1 &&
+              amount.unitGrams! >= 1)) &&
+      grams > 0 &&
       grams <= 50000 &&
       inRange(per100g.calories, 9000) &&
       inRange(per100g.protein, 1000) &&

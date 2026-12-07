@@ -291,9 +291,72 @@ void main() {
           passesServerChecks(
             meal: meal,
             mealName: mealName,
-            grams: grams,
+            amount: EntryAmount.grams(grams),
             per100g: per100g,
             totals: totals,
+          ),
+          passes,
+        );
+      });
+    }
+  });
+
+  group('an amount in a unit', () {
+    for (final (name, unit, count, unitGrams, grams) in [
+      ('2 cups of 245 g', 'cup', 200, 245000, 4900),
+      ('0.5 tablespoon of 16.7 g, 8.35 g goes up', 'tablespoon', 50, 16700, 84),
+      ('250 ml at 1.031 g/ml, 257.75 g goes up', mlUnit, 25000, 1031, 2578),
+      ('1.25 pieces of 123 g, 153.75 g goes up', 'piece', 125, 123000, 1538),
+    ]) {
+      test('$name is $grams tenths of a gram', () {
+        final amount = EntryAmount.unit(unit, count, unitGrams);
+
+        expect(amount.grams, grams);
+        expect(gramsOf(count, unitGrams), grams);
+        expect(
+          [amount.unit, amount.count, amount.unitGrams],
+          [unit, count, unitGrams],
+        );
+      });
+    }
+
+    test('an amount in grams has no unit, count or grams per unit', () {
+      final amount = EntryAmount.grams(1500);
+
+      expect(
+        [amount.unit, amount.count, amount.unitGrams, amount.grams],
+        [null, null, null, 1500],
+      );
+    });
+
+    for (final (name, amount, passes) in [
+      ('2 cups', EntryAmount.unit('cup', 200, 245000), true),
+      ('250 ml', EntryAmount.unit(mlUnit, 25000, 1031), true),
+      (
+        '0.01 ml at 0.998 g/ml, which is 0 g',
+        EntryAmount.unit(mlUnit, 1, 998),
+        false,
+      ),
+      (
+        'a unit with no name in the app',
+        EntryAmount.unit('spoon', 200, 5000),
+        false,
+      ),
+      (
+        'negative count and grams per unit',
+        EntryAmount.unit('cup', -200, -245000),
+        false,
+      ),
+      ('over 5000 g', EntryAmount.unit('cup', 10000, 245000), false),
+    ]) {
+      test('$name ${passes ? 'passes' : 'fails'} the server checks', () {
+        expect(
+          passesServerChecks(
+            meal: Meal.lunch,
+            mealName: null,
+            amount: amount,
+            per100g: _rice,
+            totals: entryTotals(_rice, amount.grams),
           ),
           passes,
         );

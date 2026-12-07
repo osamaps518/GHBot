@@ -448,7 +448,7 @@ class AppDatabase extends _$AppDatabase {
     if (!passesServerChecks(
       meal: meal,
       mealName: mealName,
-      grams: grams,
+      amount: EntryAmount.grams(grams),
       per100g: per100g,
       totals: totals,
     )) {
