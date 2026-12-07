@@ -363,4 +363,109 @@ void main() {
       });
     }
   });
+
+  group('the amount a food starts at', () {
+    const milk = Food(
+      id: 'milk',
+      nameAr: null,
+      nameEn: 'Milk',
+      per100g: _rice,
+      units: {'cup': 250000, 'piece': 123000},
+      density: 1031,
+    );
+    const rice = Food(id: 'rice', nameAr: null, nameEn: 'Rice', per100g: _rice);
+    final twoCups = EntryAmount.unit('cup', 200, 245000);
+
+    test('a recent food starts at its last unit and count, with the '
+        "food's grams per unit today", () {
+      expect(
+        startAmount(milk, last: twoCups, recent: true),
+        EntryAmount.unit('cup', 200, 250000),
+      );
+    });
+
+    test('a food found by search starts at its last unit, at 1', () {
+      expect(
+        startAmount(milk, last: twoCups, recent: false),
+        EntryAmount.unit('cup', 100, 250000),
+      );
+    });
+
+    test('a recent food last logged in grams starts at those grams', () {
+      expect(
+        startAmount(milk, last: const EntryAmount.grams(1500), recent: true),
+        const EntryAmount.grams(1500),
+      );
+      expect(
+        startAmount(milk, last: const EntryAmount.grams(1500), recent: false),
+        const EntryAmount.grams(1000),
+      );
+    });
+
+    test('a food last logged in ml starts at 100 ml from search, and at the '
+        'same ml when recent, at its density', () {
+      final last = EntryAmount.unit(mlUnit, 25000, 1031);
+
+      expect(
+        startAmount(milk, last: last, recent: false),
+        EntryAmount.unit(mlUnit, 10000, 1031),
+      );
+      expect(
+        startAmount(milk, last: last, recent: true),
+        EntryAmount.unit(mlUnit, 25000, 1031),
+      );
+    });
+
+    test('a last unit the food no longer has starts as if never logged', () {
+      final lostDensity = Food(
+        id: 'milk',
+        nameAr: null,
+        nameEn: 'Milk',
+        per100g: _rice,
+        units: milk.units,
+      );
+      final lostCup = Food(
+        id: 'milk',
+        nameAr: null,
+        nameEn: 'Milk',
+        per100g: _rice,
+        units: {'piece': 123000},
+      );
+
+      expect(
+        startAmount(
+          lostDensity,
+          last: EntryAmount.unit(mlUnit, 25000, 1031),
+          recent: true,
+        ),
+        EntryAmount.unit('piece', 100, 123000),
+      );
+      expect(
+        startAmount(lostCup, last: twoCups, recent: true),
+        EntryAmount.unit('piece', 100, 123000),
+      );
+    });
+
+    test('a food never logged starts at its first unit at 1, or at 100 g '
+        'without units, even with a density', () {
+      expect(
+        startAmount(milk, recent: false),
+        EntryAmount.unit('piece', 100, 123000),
+      );
+      expect(startAmount(rice, recent: false), const EntryAmount.grams(1000));
+      expect(
+        startAmount(
+          Food(
+            id: 'rice-milk',
+            nameAr: null,
+            nameEn: 'Rice milk',
+            per100g: _rice,
+            density: 1030,
+          ),
+          recent: false,
+        ),
+        const EntryAmount.grams(1000),
+      );
+    });
+  });
 }

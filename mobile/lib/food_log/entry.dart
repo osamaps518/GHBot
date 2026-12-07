@@ -105,6 +105,44 @@ class EntryAmount {
 
   /// The grams logged, in tenths.
   final int grams;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EntryAmount &&
+      other.grams == grams &&
+      other.unit == unit &&
+      other.count == count &&
+      other.unitGrams == unitGrams;
+
+  @override
+  int get hashCode => Object.hash(grams, unit, count, unitGrams);
+}
+
+/// The amount the amount step opens at for [food] (decision 39). [last] is
+/// the amount it was last logged with, if ever; [recent] is whether the
+/// trainee chose it from the recently logged foods.
+///
+/// A recent food starts at the unit and count it was last logged with, and
+/// any other food that was logged before at its last unit: 1 for a unit,
+/// 100 for ml or grams. A food never logged, or whose last unit it no
+/// longer offers (a unit it lost, ml without a density), starts at its
+/// first unit at 1, or at 100 g without units. The grams per unit are the
+/// food's today. The amount can be one the server refuses, such as an old
+/// count at a heavier unit: the screen shows that as an error.
+EntryAmount startAmount(Food food, {EntryAmount? last, required bool recent}) {
+  final unit = last?.unit;
+  final unitGrams = unit == mlUnit ? food.density : food.units[unit];
+  if (last == null || (unit != null && unitGrams == null)) {
+    return switch (food.orderedUnits) {
+      [(final code, final grams), ...] => EntryAmount.unit(code, 100, grams),
+      _ => const EntryAmount.grams(1000),
+    };
+  }
+  if (unit == null) {
+    return recent ? last : const EntryAmount.grams(1000);
+  }
+  final count = recent ? last.count! : (unit == mlUnit ? 10000 : 100);
+  return EntryAmount.unit(unit, count, unitGrams!);
 }
 
 /// Whether the server would accept an entry with these values (#60). The
