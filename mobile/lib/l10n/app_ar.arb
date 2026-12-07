@@ -374,13 +374,17 @@
     }
   },
   "amount": "الكمية",
+  "unit": "الوحدة",
+  "@unit": {
+    "description": "Over the unit chips on the amount step."
+  },
   "less": "أقل",
   "@less": {
-    "description": "The − button: 10 g less."
+    "description": "The − button: half a unit, 10 g or 10 ml less."
   },
   "more": "أكثر",
   "@more": {
-    "description": "The + button: 10 g more."
+    "description": "The + button: half a unit, 10 g or 10 ml more."
   },
   "meal": "الوجبة",
   "logButton": "إضافة إلى {meal}",
@@ -396,6 +400,10 @@
   "errorGrams": "أدخل كمية أكبر من 0 حتى 5000 غ، بمنزلة عشرية واحدة على الأكثر.",
   "@errorGrams": {
     "description": "The server's grams rules: greater than 0, at most 5000, at most 1 decimal."
+  },
+  "errorCount": "أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، ووزنها حتى 5000 غ.",
+  "@errorCount": {
+    "description": "The server's rules for a count of a unit or millilitres: greater than 0, at most 2 decimals, and at most 5000 g in all."
   },
   "today": "اليوم",
   "yesterday": "أمس",

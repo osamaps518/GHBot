@@ -602,6 +602,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get amount => 'Amount';
 
   @override
+  String get unit => 'Unit';
+
+  @override
   String get less => 'Less';
 
   @override
@@ -618,6 +621,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get errorGrams =>
       'Enter an amount above 0 and up to 5000 g, with at most 1 decimal.';
+
+  @override
+  String get errorCount =>
+      'Enter an amount above 0, with at most 2 decimals, up to 5000 g.';
 
   @override
   String get today => 'Today';

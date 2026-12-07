@@ -17,6 +17,16 @@ import 'fake_backend.dart';
 final english = lookupAppLocalizations(const Locale('en'));
 final _rice = Food.fromJson(riceJson);
 
+/// Sent with its units out of order, as JSON does.
+final _milk = Food.fromJson({
+  ...riceJson,
+  'id': 'milk',
+  'name_en': 'Whole milk',
+  'calories': 62.0,
+  'units': {'cup': 245.0, 'piece': 123.0},
+  'density': 1.031,
+});
+
 AppDatabase _memoryDatabase() {
   final database = AppDatabase(
     DatabaseConnection(
@@ -59,12 +69,14 @@ class _SlowDatabase extends AppDatabase {
   }
 }
 
-/// Opens the amount step for rice at 150 g in lunch, from a home screen, and
-/// returns what it closed with.
+/// Opens the amount step in lunch, for [food] (rice) at [start] (150 g), from
+/// a home screen, and returns what it closed with.
 Future<List<bool?>> _pumpAmount(
   WidgetTester tester,
-  AppDatabase database,
-) async {
+  AppDatabase database, {
+  Food? food,
+  EntryAmount start = const EntryAmount.grams(1500),
+}) async {
   final closedWith = <bool?>[];
   await tester.pumpWidget(
     MaterialApp(
@@ -79,8 +91,8 @@ Future<List<bool?>> _pumpAmount(
               MaterialPageRoute(
                 builder: (_) => AmountScreen(
                   database: database,
-                  food: _rice,
-                  grams: 1500,
+                  food: food ?? _rice,
+                  start: start,
                   diaryDay: '2026-11-23',
                   meal: const DiaryMeal(Meal.lunch),
                   meals: const [
@@ -102,6 +114,12 @@ Future<List<bool?>> _pumpAmount(
   await tester.pumpAndSettle();
   return closedWith;
 }
+
+/// The labels of every chip on screen, the unit chips first, then the meals.
+List<String?> _chips(WidgetTester tester) => [
+  for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip)))
+    (chip.label as Text).data,
+];
 
 void main() {
   for (final (typed, grams) in [
@@ -191,6 +209,37 @@ void main() {
     expect(find.text('140'), findsOneWidget);
   });
 
+  testWidgets('offers the food\'s units in order, then grams, then ml with '
+      'a density', (tester) async {
+    await _pumpAmount(tester, _memoryDatabase(), food: _milk);
+
+    expect(_chips(tester).take(5), [
+      'piece',
+      'cup',
+      'grams',
+      'millilitres',
+      'Breakfast',
+    ]);
+  });
+
+  testWidgets('a food without a density has no ml, and one without units '
+      'only grams', (tester) async {
+    final database = _memoryDatabase();
+    await _pumpAmount(
+      tester,
+      database,
+      food: Food.fromJson({
+        ...riceJson,
+        'units': {'cup': 245.0},
+      }),
+    );
+    expect(_chips(tester).take(3), ['cup', 'grams', 'Breakfast']);
+
+    await tester.pumpWidget(const SizedBox());
+    await _pumpAmount(tester, database);
+    expect(_chips(tester).take(2), ['grams', 'Breakfast']);
+  });
+
   testWidgets('grams the server would refuse show an error and save nothing', (
     tester,
   ) async {
@@ -202,6 +251,52 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(english.errorGrams), findsOneWidget);
+    expect(closedWith, isEmpty);
+    expect(await database.watchRecentFoods().first, isEmpty);
+  });
+
+  testWidgets('picking cup and tapping + twice logs 2 cups, 490 g, with the '
+      'cup\'s weight', (tester) async {
+    final database = _memoryDatabase();
+    await _pumpAmount(tester, database, food: _milk);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'cup'));
+    await tester.pump();
+    expect(find.text('cup'), findsNWidgets(2));
+    await tester.tap(find.byTooltip(english.more));
+    await tester.pump();
+    expect(find.text('cups'), findsOneWidget);
+    await tester.tap(find.byTooltip(english.more));
+    await tester.pump();
+    expect(find.text('304'), findsOneWidget);
+    await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+    await tester.pumpAndSettle();
+
+    final entry = await database.select(database.foodLogEntryTable).getSingle();
+    expect(
+      (entry.grams, entry.unit, entry.unitCount, entry.unitGrams),
+      (4900, 'cup', 200, 245000),
+    );
+  });
+
+  testWidgets('a count the server would refuse shows the count error and '
+      'saves nothing; + stops at the 5000 g limit', (tester) async {
+    final database = _memoryDatabase();
+    final closedWith = await _pumpAmount(
+      tester,
+      database,
+      food: _milk,
+      start: EntryAmount.unit('cup', 2000, 245000),
+    );
+
+    await tester.tap(find.byTooltip(english.more));
+    await tester.pump();
+    expect(find.text('20'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '21');
+    await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+    await tester.pumpAndSettle();
+
+    expect(find.text(english.errorCount), findsOneWidget);
     expect(closedWith, isEmpty);
     expect(await database.watchRecentFoods().first, isEmpty);
   });
@@ -247,7 +342,7 @@ void main() {
                         builder: (_) => AmountScreen(
                           database: database,
                           food: _rice,
-                          grams: 1500,
+                          start: const EntryAmount.grams(1500),
                           diaryDay: '2026-11-23',
                           meal: const DiaryMeal(Meal.lunch),
                           meals: const [DiaryMeal(Meal.lunch)],

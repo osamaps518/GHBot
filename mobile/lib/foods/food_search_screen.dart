@@ -40,9 +40,9 @@ class FoodSearchScreen extends StatefulWidget {
   final AppDatabase database;
   final FoodsApi foodsApi;
 
-  /// Called with the chosen food and the grams (in tenths) to start with:
-  /// the grams last logged for a recent food, otherwise 100 g.
-  final void Function(Food food, int grams) onChosen;
+  /// Called with the chosen food and the amount to start with: the amount
+  /// last logged for a recent food, otherwise 100 g.
+  final void Function(Food food, EntryAmount start) onChosen;
 
   @override
   State<FoodSearchScreen> createState() => _FoodSearchScreenState();
@@ -139,7 +139,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
             OwnFoodFormScreen(database: widget.database, name: name),
       ),
     );
-    if (food != null && mounted) widget.onChosen(food, 1000);
+    if (food != null && mounted) {
+      widget.onChosen(food, const EntryAmount.grams(1000));
+    }
   }
 
   @override
@@ -253,7 +255,7 @@ class _RecentFoods extends StatelessWidget {
   const _RecentFoods({required this.foods, required this.onChosen});
 
   final Stream<List<({Food food, EntryAmount amount, int calories})>> foods;
-  final void Function(Food food, int grams) onChosen;
+  final void Function(Food food, EntryAmount start) onChosen;
 
   @override
   Widget build(BuildContext context) {
@@ -281,7 +283,7 @@ class _RecentFoods extends StatelessWidget {
                     food: food,
                     detail: '${formatTenths(amount.grams)} ${l10n.gramsUnit}',
                     calories: calories,
-                    onTap: () => onChosen(food, amount.grams),
+                    onTap: () => onChosen(food, amount),
                   ),
               ],
             ),
@@ -297,7 +299,7 @@ class _FoundFoods extends StatelessWidget {
   const _FoundFoods({required this.foods, required this.onChosen});
 
   final List<Food> foods;
-  final void Function(Food food, int grams) onChosen;
+  final void Function(Food food, EntryAmount start) onChosen;
 
   @override
   Widget build(BuildContext context) {
@@ -309,7 +311,7 @@ class _FoundFoods extends StatelessWidget {
             food: food,
             detail: l10n.per100g,
             calories: food.per100g.calories,
-            onTap: () => onChosen(food, 1000),
+            onTap: () => onChosen(food, const EntryAmount.grams(1000)),
           ),
       ],
     );

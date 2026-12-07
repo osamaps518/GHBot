@@ -686,13 +686,19 @@ abstract class AppLocalizations {
   /// **'الكمية'**
   String get amount;
 
-  /// The − button: 10 g less.
+  /// Over the unit chips on the amount step.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوحدة'**
+  String get unit;
+
+  /// The − button: half a unit, 10 g or 10 ml less.
   ///
   /// In ar, this message translates to:
   /// **'أقل'**
   String get less;
 
-  /// The + button: 10 g more.
+  /// The + button: half a unit, 10 g or 10 ml more.
   ///
   /// In ar, this message translates to:
   /// **'أكثر'**
@@ -715,6 +721,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أدخل كمية أكبر من 0 حتى 5000 غ، بمنزلة عشرية واحدة على الأكثر.'**
   String get errorGrams;
+
+  /// The server's rules for a count of a unit or millilitres: greater than 0, at most 2 decimals, and at most 5000 g in all.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، ووزنها حتى 5000 غ.'**
+  String get errorCount;
 
   /// No description provided for @today.
   ///

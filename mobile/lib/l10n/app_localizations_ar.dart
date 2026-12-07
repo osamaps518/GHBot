@@ -455,6 +455,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get amount => 'الكمية';
 
   @override
+  String get unit => 'الوحدة';
+
+  @override
   String get less => 'أقل';
 
   @override
@@ -471,6 +474,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get errorGrams =>
       'أدخل كمية أكبر من 0 حتى 5000 غ، بمنزلة عشرية واحدة على الأكثر.';
+
+  @override
+  String get errorCount =>
+      'أدخل كمية أكبر من 0، بمنزلتين عشريتين على الأكثر، ووزنها حتى 5000 غ.';
 
   @override
   String get today => 'اليوم';

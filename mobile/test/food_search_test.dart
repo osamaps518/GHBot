@@ -23,7 +23,7 @@ import 'fake_backend.dart';
 final english = lookupAppLocalizations(const Locale('en'));
 
 /// What the search screen passed on when a food was chosen.
-typedef _Chosen = ({String foodId, int grams});
+typedef _Chosen = ({String foodId, EntryAmount amount});
 
 /// Opens the search screen on an in-memory database for a signed-in user.
 /// Returns the database, the foods chosen, and the screen's API.
@@ -55,7 +55,8 @@ Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
         title: 'Add to lunch',
         database: database,
         foodsApi: foodsApi,
-        onChosen: (food, grams) => chosen.add((foodId: food.id, grams: grams)),
+        onChosen: (food, amount) =>
+            chosen.add((foodId: food.id, amount: amount)),
       ),
     ),
   );
@@ -115,7 +116,7 @@ void main() {
     expect(find.text('130 ${english.caloriesUnit}'), findsOneWidget);
 
     await tester.tap(find.text('Cooked white rice'));
-    expect(chosen, [(foodId: 'rice', grams: 1000)]);
+    expect(chosen, [(foodId: 'rice', amount: const EntryAmount.grams(1000))]);
   });
 
   testWidgets("an older search's late answer doesn't replace a newer one", (
@@ -178,7 +179,7 @@ void main() {
     expect(find.text('12.3 ${english.gramsUnit}'), findsOneWidget);
 
     await tester.tap(find.text('Cooked white rice'));
-    expect(chosen, [(foodId: 'rice', grams: 1800)]);
+    expect(chosen, [(foodId: 'rice', amount: const EntryAmount.grams(1800))]);
   });
 
   testWidgets('offline, own foods show with the logged ones, first, with '
@@ -290,7 +291,9 @@ void main() {
       await tester.pumpAndSettle();
 
       final food = (await database.unsentOwnFoods()).single;
-      expect(chosen, [(foodId: food.id, grams: 1000)]);
+      expect(chosen, [
+        (foodId: food.id, amount: const EntryAmount.grams(1000)),
+      ]);
     });
 
     testWidgets('below results too, online or offline; an English name '

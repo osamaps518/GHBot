@@ -132,13 +132,13 @@ class _DiaryScreenState extends State<DiaryScreen> {
           title: l10n.searchTitle(meal.label(l10n)),
           database: widget.database,
           foodsApi: widget.foodsApi,
-          onChosen: (food, grams) async {
+          onChosen: (food, start) async {
             final logged = await navigator.push<bool>(
               MaterialPageRoute(
                 builder: (_) => AmountScreen(
                   database: widget.database,
                   food: food,
-                  grams: grams,
+                  start: start,
                   diaryDay: day,
                   meal: meal,
                   meals: meals,
