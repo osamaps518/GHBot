@@ -15,7 +15,33 @@ from ghbot.config import Settings
 from ghbot.foods.models import Food
 
 SOURCES = frozenset({"usda", "open_food_facts", "regional"})
-UNIT_CODES = frozenset({"piece", "slice", "cup", "tablespoon", "teaspoon", "serving"})
+UNIT_CODES = (
+    "piece",
+    "piece_small",
+    "piece_medium",
+    "piece_large",
+    "slice",
+    "cup",
+    "glass",
+    "small_cup",
+    "tablespoon",
+    "teaspoon",
+    "serving",
+    "plate",
+    "bowl",
+    "ladle",
+    "loaf",
+    "sandwich",
+    "skewer",
+    "handful",
+    "scoop",
+    "bar",
+    "packet",
+    "can",
+    "bottle",
+    "clove",
+    "bunch",
+)
 COLUMNS = (
     "source_id",
     "name_ar",
