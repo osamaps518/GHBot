@@ -209,6 +209,20 @@ void main() {
     expect(find.text('140'), findsOneWidget);
   });
 
+  testWidgets('− is off when one step would take the amount to zero or below, '
+      'even when the number left would show as above zero', (tester) async {
+    for (final start in [
+      const EntryAmount.grams(95),
+      EntryAmount.unit('cup', 25, 245000),
+      EntryAmount.unit(mlUnit, 975, 1031),
+    ]) {
+      await _pumpAmount(tester, _memoryDatabase(), food: _milk, start: start);
+      final less = find.widgetWithIcon(IconButton, Icons.remove);
+      expect(tester.widget<IconButton>(less).onPressed, isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('offers the food\'s units in order, then grams, then ml with '
       'a density', (tester) async {
     await _pumpAmount(tester, _memoryDatabase(), food: _milk);

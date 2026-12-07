@@ -77,12 +77,12 @@ class AmountInputController extends ChangeNotifier {
     final String changed;
     if (unit == null) {
       final grams = parseGrams(text.text);
-      if (grams == null) return null;
+      if (grams == null || grams + direction * 100 <= 0) return null;
       changed = formatTenths(grams + direction * 100);
     } else {
       final count = parseCount(text.text);
-      if (count == null) return null;
       final stepHundredths = unit == mlUnit ? 1000 : 50;
+      if (count == null || count + direction * stepHundredths <= 0) return null;
       changed = formatHundredths(count + direction * stepHundredths);
     }
     final valid = parseAmount(changed, unit: unit, unitGrams: chosen.unitGrams);
