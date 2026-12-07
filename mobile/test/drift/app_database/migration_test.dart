@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghbot/core/database.dart';
@@ -420,4 +423,51 @@ void main() {
       },
     );
   });
+
+  test('a file caught just before its upgrade writes the schema version '
+      'upgrades at the next launch', () async {
+    final directory = await Directory.systemTemp.createTemp('ghbot_migration');
+    addTearDown(() => directory.delete(recursive: true));
+    final file = File('${directory.path}/app.sqlite');
+    final old = v6.DatabaseAtV6(NativeDatabase(file));
+    await old
+        .into(old.pullMarker)
+        .insert(const v6.PullMarkerData(marker: 'm1'));
+    await old.close();
+
+    final killed = _CopyBeforeVersion(
+      NativeDatabase(file),
+      7,
+      () => [
+        for (final suffix in ['', '-journal'])
+          if (File('${file.path}$suffix').existsSync())
+            File('${file.path}$suffix')
+                .copySync('${directory.path}/killed.sqlite$suffix'),
+      ],
+    );
+    await killed.select(killed.foodTable).get();
+    await killed.close();
+
+    final next = AppDatabase(
+      NativeDatabase(File('${directory.path}/killed.sqlite')),
+    );
+    addTearDown(next.close);
+    expect(await next.select(next.foodTable).get(), isEmpty);
+    expect(await next.select(next.pullMarkerTable).get(), isEmpty);
+  });
+}
+
+/// A database that runs [copy] just before it writes schema version
+/// [version]: what the file holds then is what a kill at that moment leaves.
+class _CopyBeforeVersion extends AppDatabase {
+  _CopyBeforeVersion(super.executor, this.version, this.copy);
+
+  final int version;
+  final void Function() copy;
+
+  @override
+  Future<void> customStatement(String statement, [List<dynamic>? args]) {
+    if (statement == 'pragma user_version = $version') copy();
+    return super.customStatement(statement, args);
+  }
 }

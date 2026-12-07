@@ -88,9 +88,9 @@ class AppDatabase extends _$AppDatabase {
   /// pull marker, so the next pull brings every entry again with its food,
   /// now carrying units.
   ///
-  /// Each step runs in a transaction, so one that is interrupted leaves
-  /// the file as it was and runs again on the next launch; drift doesn't
-  /// do this by itself.
+  /// The whole upgrade runs in one transaction, steps and schema version
+  /// writes together, so one that is interrupted leaves the file as it was
+  /// and runs again on the next launch; drift doesn't do this by itself.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) {
@@ -153,11 +153,8 @@ class AppDatabase extends _$AppDatabase {
           await m.database.delete(schema.pullMarker).go();
         },
       );
-      return m.runMigrationSteps(
-        from: from,
-        to: to,
-        steps: (version, database) =>
-            database.transaction(() => steps(version, database)),
+      return transaction(
+        () => m.runMigrationSteps(from: from, to: to, steps: steps),
       );
     },
   );
