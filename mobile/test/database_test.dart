@@ -230,4 +230,35 @@ void main() {
     );
     expect(again.revision, 2);
   });
+
+  test('a stored food keeps its units and density, and a later copy '
+      'replaces them', () async {
+    const milk = Food(
+      id: 'milk',
+      nameAr: null,
+      nameEn: 'Milk',
+      per100g: Nutrients(calories: 610, protein: 33, carbs: 48, fat: 33),
+      units: {'cup': 245000, 'glass': 200000},
+      density: 1031,
+    );
+    await database.storeFood(milk);
+
+    final stored = (await database.searchStoredFoods('milk')).single;
+    expect(stored.units, {'cup': 245000, 'glass': 200000});
+    expect(stored.density, 1031);
+
+    await database.storeFood(
+      const Food(
+        id: 'milk',
+        nameAr: null,
+        nameEn: 'Milk',
+        per100g: Nutrients(calories: 610, protein: 33, carbs: 48, fat: 33),
+        units: {'cup': 250000},
+      ),
+    );
+
+    final changed = (await database.searchStoredFoods('milk')).single;
+    expect(changed.units, {'cup': 250000});
+    expect(changed.density, isNull);
+  });
 }

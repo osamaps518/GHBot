@@ -39,6 +39,8 @@ FoodTableCompanion foodRow(Food food) => FoodTableCompanion.insert(
   proteinPer100g: food.per100g.protein,
   carbsPer100g: food.per100g.carbs,
   fatPer100g: food.per100g.fat,
+  units: Value(food.units),
+  density: Value(food.density),
   own: Value(food.own),
   barcode: Value(food.barcode),
   revision: Value(food.revision),
@@ -60,7 +62,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// Sends once each time [addOwnFood] saves a food. Storing a food the
   /// server sent doesn't (decision 31).
@@ -82,57 +84,82 @@ class AppDatabase extends _$AppDatabase {
   /// values. Version 5 adds the pull marker (decision 31); with none stored,
   /// the first pull brings everything. Version 6 adds own foods (#65); foods
   /// stored before it are catalog foods at revision 0, with nothing to send.
+  /// Version 7 adds units to foods and entries (decision 39) and clears the
+  /// pull marker, so the next pull brings every entry again with its food,
+  /// now carrying units.
+  ///
+  /// Each step runs in a transaction, so one that is interrupted leaves
+  /// the file as it was and runs again on the next launch; drift doesn't
+  /// do this by itself.
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: stepByStep(
-      from1To2: (m, schema) async {
-        await m.createTable(schema.foods);
-        await m.createTable(schema.foodLogEntries);
-        await m.createIndex(schema.foodLogEntriesDiaryDay);
-      },
-      from2To3: (m, schema) async {
-        final entries = schema.foodLogEntries;
-        await m.addColumn(entries, entries.revision);
-        await m.addColumn(entries, entries.sentRevision);
-        await m.addColumn(entries, entries.deleted);
-        await m.addColumn(entries, entries.refused);
-      },
-      from3To4: (m, schema) async {
-        final targets = schema.targets;
-        await m.alterTable(
-          TableMigration(
-            targets,
-            columnTransformer: {
-              targets.custom: const Constant(0),
-              targets.macrosAdjusted: const Constant(0),
-              targets.recommendedCalories: targets.calories,
-              targets.recommendedProteinG: targets.proteinG,
-              targets.recommendedFatG: targets.fatG,
-              targets.recommendedCarbsG: targets.carbsG,
-            },
-            newColumns: [
-              targets.custom,
-              targets.macrosAdjusted,
-              targets.recommendedCalories,
-              targets.recommendedProteinG,
-              targets.recommendedFatG,
-              targets.recommendedCarbsG,
-            ],
-          ),
-        );
-      },
-      from4To5: (m, schema) async {
-        await m.createTable(schema.pullMarker);
-      },
-      from5To6: (m, schema) async {
-        final foods = schema.foods;
-        await m.addColumn(foods, foods.own);
-        await m.addColumn(foods, foods.barcode);
-        await m.addColumn(foods, foods.revision);
-        await m.addColumn(foods, foods.sentRevision);
-        await m.addColumn(foods, foods.refused);
-      },
-    ),
+    onUpgrade: (m, from, to) {
+      final steps = migrationSteps(
+        from1To2: (m, schema) async {
+          await m.createTable(schema.foods);
+          await m.createTable(schema.foodLogEntries);
+          await m.createIndex(schema.foodLogEntriesDiaryDay);
+        },
+        from2To3: (m, schema) async {
+          final entries = schema.foodLogEntries;
+          await m.addColumn(entries, entries.revision);
+          await m.addColumn(entries, entries.sentRevision);
+          await m.addColumn(entries, entries.deleted);
+          await m.addColumn(entries, entries.refused);
+        },
+        from3To4: (m, schema) async {
+          final targets = schema.targets;
+          await m.alterTable(
+            TableMigration(
+              targets,
+              columnTransformer: {
+                targets.custom: const Constant(0),
+                targets.macrosAdjusted: const Constant(0),
+                targets.recommendedCalories: targets.calories,
+                targets.recommendedProteinG: targets.proteinG,
+                targets.recommendedFatG: targets.fatG,
+                targets.recommendedCarbsG: targets.carbsG,
+              },
+              newColumns: [
+                targets.custom,
+                targets.macrosAdjusted,
+                targets.recommendedCalories,
+                targets.recommendedProteinG,
+                targets.recommendedFatG,
+                targets.recommendedCarbsG,
+              ],
+            ),
+          );
+        },
+        from4To5: (m, schema) async {
+          await m.createTable(schema.pullMarker);
+        },
+        from5To6: (m, schema) async {
+          final foods = schema.foods;
+          await m.addColumn(foods, foods.own);
+          await m.addColumn(foods, foods.barcode);
+          await m.addColumn(foods, foods.revision);
+          await m.addColumn(foods, foods.sentRevision);
+          await m.addColumn(foods, foods.refused);
+        },
+        from6To7: (m, schema) async {
+          final foods = schema.foods;
+          await m.addColumn(foods, foods.units);
+          await m.addColumn(foods, foods.density);
+          final entries = schema.foodLogEntries;
+          await m.addColumn(entries, entries.unit);
+          await m.addColumn(entries, entries.unitCount);
+          await m.addColumn(entries, entries.unitGrams);
+          await m.database.delete(schema.pullMarker).go();
+        },
+      );
+      return m.runMigrationSteps(
+        from: from,
+        to: to,
+        steps: (version, database) =>
+            database.transaction(() => steps(version, database)),
+      );
+    },
   );
 
   /// The stored profile and targets, or null when nothing is stored.

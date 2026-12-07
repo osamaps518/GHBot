@@ -99,6 +99,8 @@ class Food {
     required this.nameEn,
     required this.per100g,
     this.own = false,
+    this.units = const {},
+    this.density,
     this.barcode,
     this.revision = 0,
     this.sentRevision = 0,
@@ -138,6 +140,8 @@ class Food {
     required int proteinPer100g,
     required int carbsPer100g,
     required int fatPer100g,
+    required this.units,
+    required this.density,
     required this.own,
     required this.barcode,
     required this.revision,
@@ -156,6 +160,13 @@ class Food {
   final String? nameAr;
   final String? nameEn;
   final Nutrients per100g;
+
+  /// Grams per unit in thousandths, by unit code: 245 g is 245000.
+  final Map<String, int> units;
+
+  /// Grams per millilitre in thousandths: 1.031 g/ml is 1031. Null when the
+  /// food has none.
+  final int? density;
 
   /// The trainee's own food, which only they see.
   final bool own;

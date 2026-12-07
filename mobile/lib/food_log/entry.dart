@@ -120,6 +120,9 @@ class FoodLogEntry {
     required this.per100g,
     required this.totals,
     required this.loggedAt,
+    this.unit,
+    this.unitCount,
+    this.unitGrams,
     this.revision = 1,
     this.sentRevision = 0,
     this.deleted = false,
@@ -134,6 +137,9 @@ class FoodLogEntry {
     required this.mealName,
     required this.diaryDay,
     required this.grams,
+    required this.unit,
+    required this.unitCount,
+    required this.unitGrams,
     required int caloriesPer100g,
     required int proteinPer100g,
     required int carbsPer100g,
@@ -170,6 +176,16 @@ class FoodLogEntry {
   /// `YYYY-MM-DD`, from [diaryDayOf].
   final String diaryDay;
   final int grams;
+
+  /// A unit code, or null when logged in grams. This and the two below are
+  /// all set or all null.
+  final String? unit;
+
+  /// How many units, in hundredths.
+  final int? unitCount;
+
+  /// Grams per unit when logged, in thousandths.
+  final int? unitGrams;
   final Nutrients per100g;
   final Nutrients totals;
   final DateTime loggedAt;
