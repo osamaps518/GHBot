@@ -27,10 +27,18 @@ class FoodsApi {
   /// Throws an `ApiFailure` when the call should be tried again: any
   /// failure but a refusal.
   ///
-  /// The answer is the copy the server kept: the phone takes it, marked
-  /// sent, even at the revision sent, but only if the food is still the
-  /// revision sent. A 422 or 409 is the server refusing the food itself: it
-  /// is marked refused and isn't sent again until the trainee changes it.
+  /// An answer that says the food is deleted is stored as a pulled delete
+  /// is, whatever the phone did meanwhile: the delete wins and nothing is
+  /// left to send. Otherwise the answer is the copy the server kept: the
+  /// phone takes it, marked sent, even at the revision sent, but only if
+  /// the food is still the revision sent. If the trainee changed or deleted
+  /// it meanwhile, the phone keeps its own copy and only marks the revision
+  /// sent as sent, never lowering what is marked, so the newer change still
+  /// goes and a delete is not mistaken for a food the server never had. A
+  /// 422 or 409 is the server refusing the food itself: it is marked
+  /// refused and isn't sent again until the trainee changes it, but only
+  /// if the food is still the revision sent. An answer that never arrives
+  /// leaves the food unsent, and it is sent again.
   ///
   /// A food deleted before it ever reached the server is sent as it was
   /// before the delete, one revision lower, so its entries are accepted;
@@ -57,11 +65,23 @@ class FoodsApi {
       }
       rethrow;
     }
-    await (database.update(table)..where(unchanged)).write(
-      food.deleted
-          ? FoodTableCompanion(sentRevision: Value(revision))
-          : foodRow(kept),
-    );
+    if (kept.deleted) {
+      await database.storeFood(kept);
+      return;
+    }
+    if (!food.deleted) {
+      final replaced = await (database.update(
+        table,
+      )..where(unchanged)).write(foodRow(kept));
+      if (replaced > 0) return;
+    }
+    await (database.update(table)..where(
+          (row) =>
+              row.id.equals(food.id) &
+              row.sentRevision.isSmallerThanValue(revision) &
+              row.revision.isBiggerThanValue(revision),
+        ))
+        .write(FoodTableCompanion(sentRevision: Value(revision)));
   }
 
   /// Sends the delete of the own food [food] and, once the server has it,
