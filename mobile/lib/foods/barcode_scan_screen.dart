@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/database.dart';
 import '../core/theme.dart';
@@ -57,7 +60,7 @@ class BarcodeScanScreen extends StatefulWidget {
     super.key,
     required this.database,
     required this.foodsApi,
-    required this.camera,
+    this.camera = scannerCamera,
   });
 
   final AppDatabase database;
@@ -150,6 +153,96 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
           onAdd: () => _addOwnFood(null),
           onSearchByName: _searchByName,
         ),
+      },
+    );
+  }
+}
+
+/// The phone's camera, reading only the formats of products: EAN-13, EAN-8,
+/// UPC-A and UPC-E, so a QR code or any other code is ignored (decision 40).
+Widget scannerCamera({
+  required ValueChanged<String> onCode,
+  required ValueChanged<CameraProblem> onProblem,
+}) => _ScannerCamera(onCode: onCode, onProblem: onProblem);
+
+/// Shows the camera and passes on what it reads. It stops the camera while
+/// the app isn't in front and starts it again, which the scanner does by
+/// itself only without a controller of our own. A start that fails is
+/// passed on once, as [CameraProblem.permissionDenied] when the permission
+/// was refused, otherwise as [CameraProblem.other].
+class _ScannerCamera extends StatefulWidget {
+  const _ScannerCamera({required this.onCode, required this.onProblem});
+
+  final ValueChanged<String> onCode;
+  final ValueChanged<CameraProblem> onProblem;
+
+  @override
+  State<_ScannerCamera> createState() => _ScannerCameraState();
+}
+
+class _ScannerCameraState extends State<_ScannerCamera>
+    with WidgetsBindingObserver {
+  final _controller = MobileScannerController(
+    formats: const [
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+    ],
+  );
+  var _problemSent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _controller.addListener(_sendProblem);
+  }
+
+  void _sendProblem() {
+    final error = _controller.value.error;
+    if (error == null || _problemSent) return;
+    _problemSent = true;
+    widget.onProblem(
+      error.errorCode == MobileScannerErrorCode.permissionDenied
+          ? CameraProblem.permissionDenied
+          : CameraProblem.other,
+    );
+  }
+
+  /// Does nothing before the permission is granted: the permission dialog
+  /// itself sends the app to the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_controller.value.hasCameraPermission) return;
+    switch (state) {
+      case AppLifecycleState.resumed:
+        unawaited(_controller.start());
+      case AppLifecycleState.inactive:
+        unawaited(_controller.stop());
+      case AppLifecycleState.hidden ||
+          AppLifecycleState.paused ||
+          AppLifecycleState.detached:
+        break;
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.removeListener(_sendProblem);
+    super.dispose();
+    unawaited(_controller.dispose());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MobileScanner(
+      controller: _controller,
+      onDetect: (capture) {
+        for (final barcode in capture.barcodes) {
+          if (barcode.rawValue case final code?) widget.onCode(code);
+        }
       },
     );
   }
