@@ -7,6 +7,8 @@ from sqlalchemy.exc import IntegrityError
 
 from ghbot.config import Settings
 
+CATALOG_BARCODE = "2999000000668"
+
 
 @pytest.fixture
 def engine():
@@ -20,10 +22,10 @@ def catalog_food(engine):
     food_id = uuid7()
     with engine.begin() as connection:
         connection.execute(
-            text("""INSERT INTO foods (id, name_ar, source, source_id, calories,
+            text("""INSERT INTO foods (id, name_ar, source, source_id, barcode, calories,
                  protein, carbs, fat) VALUES (:id, 'طعام عام', 'regional', :source_id,
-                 100, 1, 2, 3)"""),
-            {"id": food_id, "source_id": str(food_id)},
+                 :barcode, 100, 1, 2, 3)"""),
+            {"id": food_id, "source_id": str(food_id), "barcode": CATALOG_BARCODE},
         )
     yield str(food_id)
     with engine.begin() as connection:
@@ -181,6 +183,62 @@ def test_database_rejects_a_deleted_catalog_food(engine, catalog_food):
             text("UPDATE foods SET deleted = true WHERE id = :id"),
             {"id": catalog_food},
         )
+
+
+def test_delete_is_final_against_a_higher_revision(client, auth_headers):
+    headers = auth_headers()
+    url = f"/me/foods/{uuid7()}"
+    created = client.put(url, headers=headers, json=own_food())
+    assert created.status_code == 201
+    assert client.delete(url, headers=headers).status_code == 204
+
+    late = client.put(
+        url,
+        headers=headers,
+        json=own_food(revision=2, name_en="Renamed", calories=200),
+    )
+
+    assert late.status_code == 200
+    assert late.json() == {**created.json(), "deleted": True}
+
+
+def test_delete_hides_an_own_food_from_search_and_barcode(client, auth_headers):
+    headers = auth_headers()
+    food_id = str(uuid7())
+    url = f"/me/foods/{food_id}"
+    code = "2999000000669"
+    assert (
+        client.put(url, headers=headers, json=own_food(barcode=code)).status_code == 201
+    )
+
+    def search():
+        return client.get("/foods", headers=headers, params={"q": "Home hummus"})
+
+    assert food_id in {food["id"] for food in search().json()}
+    barcode_url = f"/foods/barcode/{code}"
+    assert client.get(barcode_url, headers=headers).json()["id"] == food_id
+    assert client.delete(url, headers=headers).status_code == 204
+
+    assert food_id not in {food["id"] for food in search().json()}
+    assert client.get(barcode_url, headers=headers).status_code == 404
+
+
+def test_barcode_falls_back_to_catalog_after_deleting_the_own_food(
+    client, auth_headers, catalog_food
+):
+    headers = auth_headers()
+    food_id = str(uuid7())
+    url = f"/me/foods/{food_id}"
+    created = client.put(url, headers=headers, json=own_food(barcode=CATALOG_BARCODE))
+    assert created.status_code == 201
+    barcode_url = f"/foods/barcode/{CATALOG_BARCODE}"
+    assert client.get(barcode_url, headers=headers).json()["id"] == food_id
+    assert client.delete(url, headers=headers).status_code == 204
+
+    response = client.get(barcode_url, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == catalog_food
 
 
 @pytest.mark.parametrize(
