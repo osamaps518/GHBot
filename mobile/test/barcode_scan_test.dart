@@ -10,6 +10,7 @@ import 'package:ghbot/foods/barcode_scan_screen.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/foods/foods_api.dart';
 import 'package:ghbot/l10n/app_localizations.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -140,8 +141,77 @@ void main() {
     expect(find.text(english.scanHint), findsOneWidget);
   });
 
+  testWidgets('a code nobody has shows it with both ways on', (tester) async {
+    final scanner = await openScanner(tester);
+
+    await scanner.scan('6251234567898');
+
+    expect(find.text('6251234567898'), findsOneWidget);
+    expect(find.text(english.barcodeNotFoundTitle), findsOneWidget);
+    expect(find.text(english.lookupFailedNote), findsNothing);
+    expect(find.text(english.addOwnFood), findsOneWidget);
+    expect(find.text(english.searchByName), findsOneWidget);
+  });
+
+  testWidgets('a lookup that failed says so, with the same two buttons', (
+    tester,
+  ) async {
+    final scanner = await openScanner(tester);
+    backend.intercept = (request) =>
+        request.url.path.startsWith('/foods/barcode/')
+        ? http.Response('', 500)
+        : null;
+
+    await scanner.scan('6251234567898');
+
+    expect(find.text(english.lookupFailedNote), findsOneWidget);
+    expect(find.text('6251234567898'), findsOneWidget);
+    expect(find.text(english.lookupFailedTitle), findsOneWidget);
+    expect(find.text(english.lookupFailedHint), findsOneWidget);
+    expect(find.text(english.addOwnFood), findsOneWidget);
+    expect(find.text(english.searchByName), findsOneWidget);
+  });
+
+  testWidgets('add opens the form with the code, and the saved food is the '
+      'answer', (tester) async {
+    final scanner = await openScanner(tester);
+    await scanner.scan('6251234567898');
+
+    await tester.tap(find.text(english.addOwnFood));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('barcode')),
+    );
+    expect(field.controller!.text, '6251234567898');
+    await tester.enterText(find.byKey(const ValueKey('nameEn')), 'Biscuits');
+    for (final key in ['calories', 'protein', 'carbs', 'fat']) {
+      await tester.enterText(find.byKey(ValueKey(key)), '10');
+    }
+    await tester.tap(find.text(english.save));
+    await tester.pumpAndSettle();
+
+    expect(scanner.popped?.barcode, '6251234567898');
+    expect(scanner.popped?.own, isTrue);
+  });
+
+  testWidgets('back from the form stays on the not found screen', (
+    tester,
+  ) async {
+    final scanner = await openScanner(tester);
+    await scanner.scan('6251234567898');
+    await tester.tap(find.text(english.addOwnFood));
+    await tester.pumpAndSettle();
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(find.text(english.barcodeNotFoundTitle), findsOneWidget);
+    expect(scanner.closed, isFalse);
+  });
+
   testWidgets('search by name closes the scanner with nothing', (tester) async {
     final scanner = await openScanner(tester);
+    await scanner.scan('6251234567898');
 
     await tester.tap(find.text(english.searchByName));
     await tester.pumpAndSettle();
@@ -150,15 +220,18 @@ void main() {
     expect(scanner.popped, isNull);
   });
 
-  testWidgets('the scanner builds in Arabic', (tester) async {
+  testWidgets('the screens build in Arabic', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
     final arabic = lookupAppLocalizations(const Locale('ar'));
-
-    await _Scanner(tester, backend, database).open(locale: const Locale('ar'));
-
+    final scanner = _Scanner(tester, backend, database);
+    await scanner.open(locale: const Locale('ar'));
     expect(find.text(arabic.scanHint), findsOneWidget);
+
+    await scanner.scan('6251234567898');
+
+    expect(find.text(arabic.barcodeNotFoundTitle), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

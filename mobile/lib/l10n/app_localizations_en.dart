@@ -405,6 +405,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchByName => 'Search by name';
 
   @override
+  String get scannedCode => 'Scanned code';
+
+  @override
+  String get barcodeNotFoundTitle => 'We couldn\'t find this code';
+
+  @override
+  String get barcodeNotFoundBody =>
+      'This product isn\'t among our foods yet. Add it as your own food with the values on the package, and the next scan will find it.';
+
+  @override
+  String get lookupFailedNote => 'Couldn\'t connect.';
+
+  @override
+  String get lookupFailedTitle => 'Couldn\'t check this code';
+
+  @override
+  String get lookupFailedBody =>
+      'This code isn\'t among the foods saved on your phone, and looking it up among the other foods needs internet. Add it as your own food now, or scan it again when you\'re back online.';
+
+  @override
+  String get lookupFailedHint =>
+      'Offline, search covers your own foods and the ones you\'ve logged before.';
+
+  @override
   String mealName(String meal) {
     String _temp0 = intl.Intl.selectLogic(meal, {
       'breakfast': 'Breakfast',

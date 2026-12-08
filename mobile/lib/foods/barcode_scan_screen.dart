@@ -6,15 +6,37 @@ import '../l10n/app_localizations.dart';
 import 'barcode_lookup.dart';
 import 'food.dart';
 import 'foods_api.dart';
+import 'own_food_form_screen.dart';
 
 /// The camera that reads barcodes: a widget that calls [onCode] with each
 /// code it reads. The real one is a parameter of [BarcodeScanScreen] so a
 /// test can stand in for it.
 typedef BarcodeCamera = Widget Function({required ValueChanged<String> onCode});
 
+/// What the screen shows besides its title.
+sealed class _Shown {
+  const _Shown();
+}
+
+/// The camera, ready to read a code.
+final class _Camera extends _Shown {
+  const _Camera();
+}
+
+/// A code no food has, or that couldn't be looked up ([failed]).
+final class _CodeUnknown extends _Shown {
+  const _CodeUnknown(this.code, {required this.failed});
+
+  final String code;
+  final bool failed;
+}
+
 /// Reads a product's barcode with the camera and looks it up (decision 40).
 /// A code that isn't 8 to 14 digits is ignored. It closes with the food
-/// found, or with nothing on "Search by name", like Back.
+/// found. A code no food has, or that couldn't be looked up without a
+/// connection, shows the code with "Add your food", which opens the form
+/// with the code filled in and closes with the food saved, and "Search by
+/// name", which closes with nothing, like Back.
 class BarcodeScanScreen extends StatefulWidget {
   const BarcodeScanScreen({
     super.key,
@@ -32,6 +54,8 @@ class BarcodeScanScreen extends StatefulWidget {
 }
 
 class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
+  _Shown _shown = const _Camera();
+
   /// Set while a code is looked up, so the codes read meanwhile are
   /// ignored.
   var _looking = false;
@@ -48,8 +72,31 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
     switch (result) {
       case BarcodeFound(:final food):
         if (ModalRoute.of(context)!.isCurrent) Navigator.pop(context, food);
-      case BarcodeNotFound() || BarcodeLookupFailed():
-        setState(() => _looking = false);
+      case BarcodeNotFound():
+        setState(() {
+          _looking = false;
+          _shown = _CodeUnknown(code, failed: false);
+        });
+      case BarcodeLookupFailed():
+        setState(() {
+          _looking = false;
+          _shown = _CodeUnknown(code, failed: true);
+        });
+    }
+  }
+
+  /// Opens the form, starting with [barcode], and closes with the food it
+  /// saved. Back from the form stays here.
+  Future<void> _addOwnFood(String? barcode) async {
+    final food = await Navigator.push<Food>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            OwnFoodFormScreen(database: widget.database, barcode: barcode),
+      ),
+    );
+    if (food != null && mounted && ModalRoute.of(context)!.isCurrent) {
+      Navigator.pop(context, food);
     }
   }
 
@@ -60,11 +107,22 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.scanTitle)),
-      body: _Scanning(
-        camera: widget.camera(onCode: _onCode),
-        looking: _looking,
-        onSearchByName: _searchByName,
-      ),
+      body: switch (_shown) {
+        _Camera() => _Scanning(
+          camera: widget.camera(onCode: _onCode),
+          looking: _looking,
+          onSearchByName: _searchByName,
+        ),
+        _CodeUnknown(:final code, :final failed) => _Unavailable(
+          note: failed ? l10n.lookupFailedNote : null,
+          code: code,
+          title: failed ? l10n.lookupFailedTitle : l10n.barcodeNotFoundTitle,
+          body: failed ? l10n.lookupFailedBody : l10n.barcodeNotFoundBody,
+          footnote: failed ? l10n.lookupFailedHint : null,
+          onAdd: () => _addOwnFood(code),
+          onSearchByName: _searchByName,
+        ),
+      },
     );
   }
 }
@@ -194,6 +252,83 @@ class _ScanFramePainter extends CustomPainter {
   bool shouldRepaint(_ScanFramePainter oldDelegate) => false;
 }
 
+/// A page that says why there is nothing to scan, with the two ways on:
+/// "Add your food" and "Search by name". It can start with a [note], show
+/// the scanned [code], and end with a [footnote].
+class _Unavailable extends StatelessWidget {
+  const _Unavailable({
+    this.note,
+    this.code,
+    required this.title,
+    required this.body,
+    this.footnote,
+    required this.onAdd,
+    required this.onSearchByName,
+  });
+
+  final String? note;
+  final String? code;
+  final String title;
+  final String body;
+  final String? footnote;
+  final VoidCallback onAdd;
+  final VoidCallback onSearchByName;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          sliver: SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 16,
+              children: [
+                if (note case final note?) _ConnectionNote(text: note),
+                if (code case final code?) _CodeCard(code: code),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      Text(title, style: theme.textTheme.titleLarge),
+                      Text(
+                        body,
+                        style: theme.textTheme.bodyLarge!.copyWith(
+                          color: muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                FilledButton.icon(
+                  onPressed: onAdd,
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.addOwnFood),
+                ),
+                _SearchByNameButton(onPressed: onSearchByName),
+                if (footnote case final footnote?)
+                  Text(
+                    footnote,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall!.copyWith(color: muted),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SearchByNameButton extends StatelessWidget {
   const _SearchByNameButton({required this.onPressed});
 
@@ -205,6 +340,81 @@ class _SearchByNameButton extends StatelessWidget {
       onPressed: onPressed,
       icon: const Icon(Icons.search),
       label: Text(AppLocalizations.of(context)!.searchByName),
+    );
+  }
+}
+
+/// "Couldn't connect." with the offline icon.
+class _ConnectionNote extends StatelessWidget {
+  const _ConnectionNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          spacing: 10,
+          children: [
+            Icon(Icons.wifi_off, color: muted),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodyMedium!
+                    .copyWith(color: muted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The scanned code, in digits that read left to right in both languages.
+class _CodeCard extends StatelessWidget {
+  const _CodeCard({required this.code});
+
+  final String code;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: Column(
+          spacing: 10,
+          children: [
+            CircleAvatar(
+              radius: 28,
+              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              child: Icon(
+                Icons.barcode_reader,
+                size: 28,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+            Text(
+              AppLocalizations.of(context)!.scannedCode,
+              style: theme.textTheme.bodyMedium!.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            Text(
+              code,
+              textDirection: TextDirection.ltr,
+              style: theme.textTheme.headlineSmall!.copyWith(
+                letterSpacing: 1,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

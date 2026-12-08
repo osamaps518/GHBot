@@ -674,6 +674,48 @@ abstract class AppLocalizations {
   /// **'البحث بالاسم'**
   String get searchByName;
 
+  /// No description provided for @scannedCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز الممسوح'**
+  String get scannedCode;
+
+  /// No description provided for @barcodeNotFoundTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم نجد هذا الرمز'**
+  String get barcodeNotFoundTitle;
+
+  /// No description provided for @barcodeNotFoundBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا المنتج ليس بين أطعمتنا بعد. أضفه طعامًا خاصًا بك بالقيم المكتوبة على العبوة، وسنجده في المسح التالي.'**
+  String get barcodeNotFoundBody;
+
+  /// No description provided for @lookupFailedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الاتصال.'**
+  String get lookupFailedNote;
+
+  /// No description provided for @lookupFailedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التحقق من هذا الرمز'**
+  String get lookupFailedTitle;
+
+  /// No description provided for @lookupFailedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الرمز ليس بين الأطعمة المحفوظة على هاتفك، والبحث عنه في بقية الأطعمة يحتاج إلى الإنترنت. أضفه طعامًا خاصًا بك الآن، أو امسحه مرة أخرى حين يعود الاتصال.'**
+  String get lookupFailedBody;
+
+  /// No description provided for @lookupFailedHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'دون اتصال، يشمل البحث أطعمتك الخاصة وما سجّلته من قبل.'**
+  String get lookupFailedHint;
+
   /// No description provided for @mealName.
   ///
   /// In ar, this message translates to:

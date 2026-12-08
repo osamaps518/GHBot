@@ -408,6 +408,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get searchByName => 'البحث بالاسم';
 
   @override
+  String get scannedCode => 'الرمز الممسوح';
+
+  @override
+  String get barcodeNotFoundTitle => 'لم نجد هذا الرمز';
+
+  @override
+  String get barcodeNotFoundBody =>
+      'هذا المنتج ليس بين أطعمتنا بعد. أضفه طعامًا خاصًا بك بالقيم المكتوبة على العبوة، وسنجده في المسح التالي.';
+
+  @override
+  String get lookupFailedNote => 'تعذّر الاتصال.';
+
+  @override
+  String get lookupFailedTitle => 'تعذّر التحقق من هذا الرمز';
+
+  @override
+  String get lookupFailedBody =>
+      'هذا الرمز ليس بين الأطعمة المحفوظة على هاتفك، والبحث عنه في بقية الأطعمة يحتاج إلى الإنترنت. أضفه طعامًا خاصًا بك الآن، أو امسحه مرة أخرى حين يعود الاتصال.';
+
+  @override
+  String get lookupFailedHint =>
+      'دون اتصال، يشمل البحث أطعمتك الخاصة وما سجّلته من قبل.';
+
+  @override
   String mealName(String meal) {
     String _temp0 = intl.Intl.selectLogic(meal, {
       'breakfast': 'الفطور',
