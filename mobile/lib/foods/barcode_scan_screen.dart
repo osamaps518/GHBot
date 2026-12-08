@@ -276,7 +276,7 @@ class _Scanning extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(28),
               child: ColoredBox(
-                color: Colors.black,
+                color: scannerBackground,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
