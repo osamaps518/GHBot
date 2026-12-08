@@ -643,7 +643,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delete => 'حذف';
 
   @override
-  String deleteEntryTitle(String food) {
+  String deleteConfirmationTitle(String food) {
     return 'حذف $food؟';
   }
 

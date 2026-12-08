@@ -195,7 +195,10 @@ void main() {
 
     await tester.tap(find.text(english.delete));
     await tester.pumpAndSettle();
-    expect(find.text(english.deleteEntryTitle('Date maamoul')), findsOne);
+    expect(
+      find.text(english.deleteConfirmationTitle('Date maamoul')),
+      findsOne,
+    );
     expect(find.text(english.deleteFoodBody), findsOne);
     await tester.tap(
       find.descendant(of: inDialog, matching: find.text(english.cancel)),
