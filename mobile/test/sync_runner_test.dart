@@ -14,6 +14,7 @@ import 'package:ghbot/auth/auth_session.dart';
 import 'package:ghbot/core/api_client.dart';
 import 'package:ghbot/core/database.dart';
 import 'package:ghbot/core/sync_runner.dart';
+import 'package:ghbot/food_log/food_log_api.dart';
 import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
@@ -1429,6 +1430,65 @@ void main() {
 
       expect(backend.ownFoodRequests.map((r) => r.method), ['PUT', 'DELETE']);
       expect(await database.unsentOwnFoodDeletes(), isEmpty);
+    });
+
+    /// Deletes [food] on the server from "another phone".
+    Future<void> deleteElsewhere(Food food) =>
+        session.deleteWithoutAnswer('/me/foods/${food.id}');
+
+    Future<void> pull() =>
+        FoodLogApi(session).pull(database, userIdFor('alice'));
+
+    test('a pull carrying a deleted food hides it from offline search, and '
+        'its old entry keeps its values', () async {
+      final food = await addMaamoul();
+      final entryId = await logFood(food);
+      await runner.run();
+      await deleteElsewhere(food);
+
+      await runner.run();
+
+      expect(await database.searchStoredFoods('معمول'), isEmpty);
+      expect(await database.findStoredFoodByBarcode('6251003451205'), isNull);
+      final logged = (await database.watchDiaryDay('2026-11-23').first).single;
+      expect(
+        [logged.entry.id, logged.entry.per100g.calories, logged.food.deleted],
+        [entryId, 4420, true],
+      );
+    });
+
+    for (final refused in [false, true]) {
+      test('a pulled delete wins over a ${refused ? 'refused' : 'waiting'} '
+          'change', () async {
+        final food = await addMaamoul();
+        await runner.run();
+        await changeMaamoul(food);
+        if (refused) {
+          await database.customStatement('UPDATE foods SET refused = 1');
+        }
+        await deleteElsewhere(food);
+
+        await pull();
+
+        final stored = await database.select(database.foodTable).getSingle();
+        expect([stored.deleted, stored.refused], [true, false]);
+        expect(await database.unsentOwnFoods(), isEmpty);
+        expect(await database.unsentOwnFoodDeletes(), isEmpty);
+      });
+    }
+
+    test('a change answered with the food deleted on the server leaves the '
+        'phone deleted', () async {
+      final food = await addMaamoul();
+      await runner.run();
+      await deleteElsewhere(food);
+      await changeMaamoul(food);
+
+      await runner.run();
+
+      final stored = await database.select(database.foodTable).getSingle();
+      expect([stored.deleted, stored.nameAr], [true, 'معمول بالتمر']);
+      expect(await database.unsentOwnFoods(), isEmpty);
     });
   });
 }
