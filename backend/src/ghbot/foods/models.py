@@ -36,6 +36,9 @@ class Food(Base):
             "AND (owner_id IS NULL OR name_ar IS NOT NULL OR name_en IS NOT NULL)",
             name="foods_name_required",
         ),
+        CheckConstraint(
+            "NOT deleted OR owner_id IS NOT NULL", name="foods_deleted_own"
+        ),
         Index(
             "uq_foods_catalog_barcode",
             "barcode",
@@ -80,6 +83,7 @@ class Food(Base):
     source_id: Mapped[str | None] = mapped_column(Text)
     owner_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     revision: Mapped[int] = mapped_column(server_default=text("0"))
+    deleted: Mapped[bool] = mapped_column(server_default=text("false"))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
