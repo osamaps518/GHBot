@@ -53,6 +53,40 @@ class _SlowDatabase extends AppDatabase {
   }
 }
 
+/// A database where a pull stores the delete of [deleted] between the
+/// search's read of the matching foods and its read of the deleted IDs.
+class _DeleteBetweenReads extends AppDatabase {
+  _DeleteBetweenReads()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  Food? deleted;
+
+  @override
+  Future<Set<String>> deletedFoodIds() async {
+    if (deleted case final food?) {
+      deleted = null;
+      await storeFood(
+        Food(
+          id: food.id,
+          nameAr: food.nameAr,
+          nameEn: food.nameEn,
+          per100g: food.per100g,
+          own: true,
+          revision: food.revision,
+          sentRevision: food.revision,
+          deleted: true,
+        ),
+      );
+    }
+    return super.deletedFoodIds();
+  }
+}
+
 /// Rice with a cup of 245 g and a piece of 123 g.
 final _riceWithUnitsJson = {
   ...riceJson,
@@ -384,6 +418,35 @@ void main() {
     expect(_tile('Home yogurt, thick'), findsOne);
     expect(find.text('Home yogurt'), findsNothing);
     expect(tinted(tester, 'Home yogurt, thick'), isTrue);
+  });
+
+  testWidgets("online, an own food deleted between the search's two local "
+      'reads shows neither its old name nor its waiting change', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final database = _DeleteBetweenReads();
+    final (_, _, foodsApi) = await _pumpSearch(
+      tester,
+      backend,
+      database: database,
+    );
+    final yogurt = await _addYogurt(database);
+    await foodsApi.send(database, yogurt);
+    await database.changeOwnFood(
+      yogurt,
+      nameAr: yogurt.nameAr,
+      nameEn: 'Home yogurt, thick',
+      per100g: yogurt.per100g,
+      barcode: null,
+    );
+    database.deleted = yogurt;
+
+    await _search(tester, 'yogurt');
+
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Home yogurt, thick'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
   });
 
   testWidgets("online, an own food deleted on the phone doesn't show while "
