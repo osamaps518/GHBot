@@ -109,7 +109,8 @@ class SyncRunner {
   }
 
   /// Sends, each in turn: the unsent own foods, which are new foods and
-  /// changes; then the unsent entries; then the deletes of own foods; then
+  /// changes, each read again just before it goes, so a food deleted while
+  /// an earlier call was in flight sends no change (decision 31); then the unsent entries; then the deletes of own foods; then
   /// pulls (decision 31). Foods go first, so a new own food's entries go in
   /// the same run; the entries of an own food still unsent or refused wait
   /// ([AppDatabase.entriesToSend]). Deletes go after the entries, so the
@@ -120,9 +121,10 @@ class SyncRunner {
   Future<void> _runOnce() async {
     _retry?.cancel();
     try {
-      for (final food in await _database.unsentOwnFoods()) {
+      for (final queued in await _database.unsentOwnFoods()) {
+        final food = await _database.unsentOwnFood(queued.id);
         if (_closed || _session.userId != userId) return;
-        await _foodsApi.send(_database, food);
+        if (food != null) await _foodsApi.send(_database, food);
       }
       for (final entry in await _database.entriesToSend()) {
         if (_closed || _session.userId != userId) return;

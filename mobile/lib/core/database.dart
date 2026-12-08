@@ -348,14 +348,22 @@ class AppDatabase extends _$AppDatabase {
   /// of a deleted food loses to the delete.
   Future<List<Food>> unsentOwnFoods() =>
       (select(foodTable)
-            ..where(
-              (food) =>
-                  food.revision.isBiggerThan(food.sentRevision) &
-                  food.refused.not() &
-                  (food.deleted.not() | food.sentRevision.equals(0)),
-            )
+            ..where(_ownFoodUnsent)
             ..orderBy([(food) => OrderingTerm.asc(food.id)]))
           .get();
+
+  /// The food [id] as it is now, when it is one of [unsentOwnFoods]; null
+  /// when a delete or a pull has taken it out of them since (decision 31).
+  Future<Food?> unsentOwnFood(String id) =>
+      (select(foodTable)
+            ..where((food) => food.id.equals(id) & _ownFoodUnsent(food)))
+          .getSingleOrNull();
+
+  /// Whether [food] is one of [unsentOwnFoods].
+  Expression<bool> _ownFoodUnsent($FoodTableTable food) =>
+      food.revision.isBiggerThan(food.sentRevision) &
+      food.refused.not() &
+      (food.deleted.not() | food.sentRevision.equals(0));
 
   /// The deleted own foods whose delete the server hasn't confirmed, in the
   /// order they were made: those the server has, or has refused. One that
