@@ -1289,6 +1289,32 @@ void main() {
       expect(backend.ownFoods[second.id], containsPair('deleted', true));
     });
 
+    test('logging from the copy addOwnFood returned, after sync confirmed '
+        'the food, keeps it confirmed: a later change and delete send only '
+        'the delete', () async {
+      final copy = await addMaamoul();
+      await runner.run();
+      final entryId = await logFood(copy);
+      final stored = await database.select(database.foodTable).getSingle();
+      await changeMaamoul(stored);
+      await database.deleteOwnFood(copy.id);
+      backend.requests.clear();
+
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${copy.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(
+        backend.ownFoods[copy.id],
+        containsPair('name_ar', 'معمول بالتمر'),
+      );
+      expect(backend.entries[entryId], containsPair('food_id', copy.id));
+      expect(await database.unsentEntries(), isEmpty);
+    });
+
     test('a delete is sent, confirmed, and not sent again; the row stays on '
         'the phone', () async {
       final food = await addMaamoul();

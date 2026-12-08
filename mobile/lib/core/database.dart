@@ -221,7 +221,10 @@ class AppDatabase extends _$AppDatabase {
   /// always replaces the stored one, so the server's delete wins over a
   /// waiting or refused change; and a copy that isn't deleted never
   /// replaces a deleted one, so a stale copy, such as the one an open screen
-  /// logs an entry with, can't undo a delete.
+  /// logs an entry with, can't undo a delete. A copy that isn't deleted
+  /// doesn't replace one with a newer revision or a higher acknowledged
+  /// revision either, so that stale copy can't make a confirmed food look
+  /// unsent.
   Future<void> storeFood(Food food) {
     final row = foodRow(food);
     return into(foodTable).insert(
@@ -231,7 +234,9 @@ class AppDatabase extends _$AppDatabase {
         where: (old, excluded) =>
             excluded.deleted |
             (old.revision.isSmallerOrEqual(old.sentRevision) &
-                old.deleted.not()),
+                old.deleted.not() &
+                excluded.revision.isBiggerOrEqual(old.revision) &
+                excluded.sentRevision.isBiggerOrEqual(old.sentRevision)),
       ),
     );
   }
