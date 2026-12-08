@@ -396,6 +396,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addOwnFood => 'أضف طعامك';
 
   @override
+  String get scanBarcode => 'مسح الرمز الشريطي';
+
+  @override
   String get scanTitle => 'مسح الرمز الشريطي';
 
   @override

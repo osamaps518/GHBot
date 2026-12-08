@@ -393,6 +393,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addOwnFood => 'Add your food';
 
   @override
+  String get scanBarcode => 'Scan a barcode';
+
+  @override
   String get scanTitle => 'Scan barcode';
 
   @override

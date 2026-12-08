@@ -333,6 +333,10 @@
   "@addOwnFood": {
     "description": "Opens the form for a food the trainee adds, which only they see."
   },
+  "scanBarcode": "مسح الرمز الشريطي",
+  "@scanBarcode": {
+    "description": "Tooltip of the search field's button that opens the barcode scanner."
+  },
   "scanTitle": "مسح الرمز الشريطي",
   "scanHint": "وجّه الكاميرا نحو الرمز الشريطي على العبوة",
   "scanAutomatic": "يُقرأ الرمز تلقائيًا.",

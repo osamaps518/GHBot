@@ -650,6 +650,12 @@ abstract class AppLocalizations {
   /// **'أضف طعامك'**
   String get addOwnFood;
 
+  /// Tooltip of the search field's button that opens the barcode scanner.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح الرمز الشريطي'**
+  String get scanBarcode;
+
   /// No description provided for @scanTitle.
   ///
   /// In ar, this message translates to:

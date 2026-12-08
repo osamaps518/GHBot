@@ -92,6 +92,7 @@
   "noResultsBody": "Try another name, or type it in Arabic. If we don't have it, add it with its values per 100 g and log it right away.",
   "cantFindIt": "Can't find what you're looking for?",
   "addOwnFood": "Add your food",
+  "scanBarcode": "Scan a barcode",
   "scanTitle": "Scan barcode",
   "scanHint": "Point the camera at the barcode on the package",
   "scanAutomatic": "It's read automatically.",
