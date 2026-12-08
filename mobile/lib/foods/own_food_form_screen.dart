@@ -248,7 +248,7 @@ class _DeleteDialog extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final languageCode = Localizations.localeOf(context).languageCode;
     return AlertDialog(
-      title: Text(l10n.deleteEntryTitle(food.name(languageCode))),
+      title: Text(l10n.deleteConfirmationTitle(food.name(languageCode))),
       content: Text(l10n.deleteFoodBody),
       actions: [
         TextButton(

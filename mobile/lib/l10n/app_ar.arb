@@ -312,7 +312,7 @@
   },
   "changeFoodTooltip": "تعديل",
   "@changeFoodTooltip": {
-    "description": "Tooltip of the edit icon on an own food's row, which opens its change form."
+    "description": "Tooltip of the edit icon of an own food, on its row in search and on the amount step, which opens its change form."
   },
   "nameInArabic": "الاسم بالعربية",
   "nameInEnglish": "الاسم بالإنجليزية",
@@ -581,10 +581,11 @@
   },
   "delete": "حذف",
   "@delete": {
-    "description": "Deletes an entry, after the confirmation dialog."
+    "description": "Deletes an entry or an own food, after the confirmation dialog."
   },
-  "deleteEntryTitle": "حذف {food}؟",
-  "@deleteEntryTitle": {
+  "deleteConfirmationTitle": "حذف {food}؟",
+  "@deleteConfirmationTitle": {
+    "description": "Title of the dialog that asks before deleting an entry or an own food.",
     "placeholders": {
       "food": {
         "type": "String",

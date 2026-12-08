@@ -578,7 +578,7 @@ abstract class AppLocalizations {
   /// **'لن يظهر هذا الطعام في البحث ولا عند مسح الباركود. ما سجّلته منه من قبل يبقى في يومياتك كما هو. لا يمكن التراجع عن الحذف.'**
   String get deleteFoodBody;
 
-  /// Tooltip of the edit icon on an own food's row, which opens its change form.
+  /// Tooltip of the edit icon of an own food, on its row in search and on the amount step, which opens its change form.
   ///
   /// In ar, this message translates to:
   /// **'تعديل'**
@@ -986,17 +986,17 @@ abstract class AppLocalizations {
   /// **'حفظ'**
   String get save;
 
-  /// Deletes an entry, after the confirmation dialog.
+  /// Deletes an entry or an own food, after the confirmation dialog.
   ///
   /// In ar, this message translates to:
   /// **'حذف'**
   String get delete;
 
-  /// No description provided for @deleteEntryTitle.
+  /// Title of the dialog that asks before deleting an entry or an own food.
   ///
   /// In ar, this message translates to:
   /// **'حذف {food}؟'**
-  String deleteEntryTitle(String food);
+  String deleteConfirmationTitle(String food);
 
   /// No description provided for @deleteEntryBody.
   ///

@@ -114,7 +114,9 @@ class _EntryEditScreenState extends State<EntryEditScreen> {
     final l10n = AppLocalizations.of(context)!;
     final languageCode = Localizations.localeOf(context).languageCode;
     return AlertDialog(
-      title: Text(l10n.deleteEntryTitle(widget.logged.food.name(languageCode))),
+      title: Text(
+        l10n.deleteConfirmationTitle(widget.logged.food.name(languageCode)),
+      ),
       content: Text(
         l10n.deleteEntryBody(
           DiaryMeal(_entry.meal, _entry.mealName).label(l10n),

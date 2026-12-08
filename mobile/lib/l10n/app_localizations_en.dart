@@ -791,7 +791,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get delete => 'Delete';
 
   @override
-  String deleteEntryTitle(String food) {
+  String deleteConfirmationTitle(String food) {
     return 'Delete $food?';
   }
 

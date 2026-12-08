@@ -671,7 +671,7 @@ void main() {
       await tester.tap(find.text(english.delete));
       await tester.pumpAndSettle();
       expect(
-        find.text(english.deleteEntryTitle('Cooked white rice')),
+        find.text(english.deleteConfirmationTitle('Cooked white rice')),
         findsOne,
       );
       final now = DateTime.now();
