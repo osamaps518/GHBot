@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -297,7 +298,10 @@ class _Scanning extends StatelessWidget {
   }
 }
 
-/// The frame to hold the barcode in, with its line, and what to do.
+/// The frame to hold the barcode in, with its line, and what to do. The
+/// frame is at most 170 high and takes at most two fifths of the height it
+/// has, and the text under it scrolls when it needs more than is left, so
+/// both fit a short screen and large text.
 class _ScanGuide extends StatelessWidget {
   const _ScanGuide();
 
@@ -305,34 +309,42 @@ class _ScanGuide extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final text = Theme.of(context).textTheme;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 28,
-        children: [
-          const CustomPaint(size: Size(280, 170), painter: _ScanFramePainter()),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              spacing: 4,
-              children: [
-                Text(
-                  l10n.scanHint,
-                  textAlign: TextAlign.center,
-                  style: text.titleMedium!.copyWith(color: scannerInk),
-                ),
-                Text(
-                  l10n.scanAutomatic,
-                  textAlign: TextAlign.center,
-                  style: text.bodyMedium!.copyWith(
-                    color: scannerInk.withValues(alpha: 0.72),
-                  ),
-                ),
-              ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final frameHeight = min(170.0, constraints.maxHeight * 0.4);
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 28,
+          children: [
+            CustomPaint(
+              size: Size(frameHeight * 280 / 170, frameHeight),
+              painter: const _ScanFramePainter(),
             ),
-          ),
-        ],
-      ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  spacing: 4,
+                  children: [
+                    Text(
+                      l10n.scanHint,
+                      textAlign: TextAlign.center,
+                      style: text.titleMedium!.copyWith(color: scannerInk),
+                    ),
+                    Text(
+                      l10n.scanAutomatic,
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium!.copyWith(
+                        color: scannerInk.withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

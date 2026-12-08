@@ -64,7 +64,10 @@ class _Scanner {
     return const SizedBox.expand();
   }
 
-  Future<void> open({Locale locale = const Locale('en')}) async {
+  Future<void> open({
+    Locale locale = const Locale('en'),
+    TextScaler textScaler = TextScaler.noScaling,
+  }) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({'dev_subject': 'alice'});
     final session = AuthSession(
@@ -77,6 +80,10 @@ class _Scanner {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: const [Locale('en'), Locale('ar')],
         theme: lightTheme,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+          child: child!,
+        ),
         home: Builder(
           builder: (context) => TextButton(
             onPressed: () async {
@@ -281,6 +288,34 @@ void main() {
     expect(scanner.closed, isTrue);
     expect(scanner.popped, isNull);
   });
+
+  for (final (size, textScale, locale) in [
+    (const Size(800, 360), 1.0, const Locale('en')),
+    (const Size(800, 360), 1.0, const Locale('ar')),
+    (const Size(320, 568), 2.0, const Locale('en')),
+    (const Size(320, 568), 2.0, const Locale('ar')),
+  ]) {
+    testWidgets('the instructions stay reachable at $size with text at '
+        '${textScale}x in $locale', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final l10n = lookupAppLocalizations(locale);
+      final scanner = _Scanner(tester, backend, database);
+
+      await scanner.open(
+        locale: locale,
+        textScaler: TextScaler.linear(textScale),
+      );
+
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(l10n.scanHint));
+      await tester.ensureVisible(find.text(l10n.scanAutomatic));
+      await tester.tap(find.text(l10n.searchByName));
+      await tester.pumpAndSettle();
+      expect(scanner.closed, isTrue);
+    });
+  }
 
   testWidgets('the screens build in Arabic', (tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
