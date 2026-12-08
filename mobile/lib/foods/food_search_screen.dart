@@ -409,7 +409,7 @@ class _RecentFoods extends StatelessWidget {
                     detail: '${formatTenths(amount.grams)} ${l10n.gramsUnit}',
                     calories: calories,
                     onTap: () => onChosen(food, amount),
-                    onEdit: food.own ? () => onEdit(food) : null,
+                    onEdit: onEdit,
                   ),
               ],
             ),
@@ -443,7 +443,7 @@ class _FoundFoods extends StatelessWidget {
             detail: l10n.per100g,
             calories: food.per100g.calories,
             onTap: () => onChosen(food),
-            onEdit: food.own ? () => onEdit(food) : null,
+            onEdit: onEdit,
           ),
       ],
     );
@@ -468,8 +468,9 @@ class _FoodList extends StatelessWidget {
 }
 
 /// A food's name, a detail line, and calories in tenths. The trainee's own
-/// food has a badge by its name and, given [onEdit], an edit icon by the
-/// calories; one the server refused is tinted, as in the diary.
+/// food has a badge by its name and an edit icon by the calories, which
+/// calls [onEdit] with the food; one the server refused is tinted, as in the
+/// diary.
 class _FoodTile extends StatelessWidget {
   const _FoodTile({
     required this.food,
@@ -483,7 +484,7 @@ class _FoodTile extends StatelessWidget {
   final String detail;
   final int calories;
   final VoidCallback onTap;
-  final VoidCallback? onEdit;
+  final void Function(Food food) onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -524,11 +525,11 @@ class _FoodTile extends StatelessWidget {
               ],
             ),
           ),
-          if (onEdit != null)
+          if (food.own)
             IconButton(
               tooltip: l10n.changeFoodTooltip,
               icon: const Icon(Icons.edit_outlined),
-              onPressed: onEdit,
+              onPressed: () => onEdit(food),
             ),
         ],
       ),
