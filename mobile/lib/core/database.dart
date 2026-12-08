@@ -335,14 +335,17 @@ class AppDatabase extends _$AppDatabase {
 
   /// The own foods with a new food or change the server hasn't confirmed
   /// and will be sent, in the order they were made. A deleted food isn't
-  /// one: its delete is in [unsentOwnFoodDeletes] (decision 31).
+  /// one, except when it never reached the server: that one is created
+  /// first, so its entries are accepted, and its delete is in
+  /// [unsentOwnFoodDeletes] (decision 31). A change made after the last send
+  /// of a deleted food loses to the delete.
   Future<List<Food>> unsentOwnFoods() =>
       (select(foodTable)
             ..where(
               (food) =>
                   food.revision.isBiggerThan(food.sentRevision) &
                   food.refused.not() &
-                  food.deleted.not(),
+                  (food.deleted.not() | food.sentRevision.equals(0)),
             )
             ..orderBy([(food) => OrderingTerm.asc(food.id)]))
           .get();
