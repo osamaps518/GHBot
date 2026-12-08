@@ -14,6 +14,9 @@ class _FakePlatform extends MobileScannerPlatform {
   /// While set, the next start waits for it before it finishes.
   Completer<void>? holdStart;
 
+  /// While set, a start fails with it.
+  MobileScannerException? startError;
+
   @override
   Stream<BarcodeCapture?> get barcodesStream => const Stream.empty();
 
@@ -32,6 +35,7 @@ class _FakePlatform extends MobileScannerPlatform {
     final hold = holdStart;
     holdStart = null;
     await hold?.future;
+    if (startError case final error?) throw error;
     return const MobileScannerViewAttributes(
       cameraDirection: CameraFacing.back,
       currentTorchMode: TorchState.off,
@@ -48,9 +52,11 @@ class _FakePlatform extends MobileScannerPlatform {
 
 void main() {
   late _FakePlatform platform;
+  final problems = <CameraProblem>[];
 
   setUp(() {
     platform = _FakePlatform();
+    problems.clear();
     MobileScannerPlatform.instance = platform;
     MobileScannerController.resetPlatformSessionOwner();
   });
@@ -60,7 +66,7 @@ void main() {
   Future<void> openCamera(WidgetTester tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: scannerCamera(onCode: (_) {}, onProblem: (_) {}),
+        home: scannerCamera(onCode: (_) {}, onProblem: problems.add),
       ),
     );
     await tester.pumpAndSettle();
@@ -101,5 +107,28 @@ void main() {
     await tester.pump();
 
     expect(platform.starts, hasLength(2));
+  });
+
+  testWidgets('the camera reads only the formats of products', (tester) async {
+    await openCamera(tester);
+
+    expect(platform.starts.single.formats, [
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+    ]);
+  });
+
+  testWidgets('a refused permission is passed on once, as that', (
+    tester,
+  ) async {
+    platform.startError = const MobileScannerException(
+      errorCode: MobileScannerErrorCode.permissionDenied,
+    );
+
+    await openCamera(tester);
+
+    expect(problems, [CameraProblem.permissionDenied]);
   });
 }
