@@ -154,7 +154,10 @@ def rounded(
 
 
 def visible_foods(user_id: UUID) -> Select[tuple[Food]]:
-    """Select catalog foods and foods owned by this trainee."""
+    """Select catalog foods and foods owned by this trainee, deleted ones included.
+
+    `put_entry` and pulls need deleted foods (decision 31).
+    """
     return select(Food).where(or_(Food.owner_id.is_(None), Food.owner_id == user_id))
 
 
