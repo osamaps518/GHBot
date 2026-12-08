@@ -65,8 +65,8 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 8;
 
-  /// Sends once each time [addOwnFood] saves a food. Storing a food the
-  /// server sent doesn't (decision 31).
+  /// Sends once each time [addOwnFood], [changeOwnFood] or [deleteOwnFood]
+  /// saves a food. Storing a food the server sent doesn't (decision 31).
   Stream<void> get ownFoodSaved => _ownFoodSaved.stream;
   final _ownFoodSaved = StreamController<void>.broadcast();
 
@@ -261,6 +261,78 @@ class AppDatabase extends _$AppDatabase {
     return food;
   }
 
+  /// Changes the own food [food] to the given values and returns it as
+  /// stored. The revision rises by 1 and a refusal is cleared, so the food
+  /// is sent again (decision 31). Throws an [ArgumentError] and changes
+  /// nothing when the server would refuse the values (decision 38). A food
+  /// that is deleted, which a pull can do meanwhile, doesn't change: it is
+  /// returned as it is, with `deleted` true.
+  Future<Food> changeOwnFood(
+    Food food, {
+    required String? nameAr,
+    required String? nameEn,
+    required Nutrients per100g,
+    required String? barcode,
+  }) async {
+    if (!passesOwnFoodChecks(
+      nameAr: nameAr,
+      nameEn: nameEn,
+      per100g: per100g,
+      barcode: barcode,
+    )) {
+      throw ArgumentError('The server would refuse this food.');
+    }
+    return _writeOwnFood(
+      food.id,
+      (stored) => FoodTableCompanion(
+        nameAr: Value(nameAr),
+        nameEn: Value(nameEn),
+        caloriesPer100g: Value(per100g.calories),
+        proteinPer100g: Value(per100g.protein),
+        carbsPer100g: Value(per100g.carbs),
+        fatPer100g: Value(per100g.fat),
+        barcode: Value(barcode),
+        revision: Value(stored.revision + 1),
+        refused: const Value(false),
+      ),
+    );
+  }
+
+  /// Marks the own food [id] deleted, raises its revision by 1, and returns
+  /// it as stored. The row stays, for the diary (decision 31). A food that
+  /// is deleted already is returned as it is.
+  Future<Food> deleteOwnFood(String id) => _writeOwnFood(
+    id,
+    (stored) => FoodTableCompanion(
+      deleted: const Value(true),
+      revision: Value(stored.revision + 1),
+    ),
+  );
+
+  /// Writes [changes] to the own food [id] unless it is deleted, sends
+  /// [ownFoodSaved] when it wrote, and returns the food as stored after.
+  Future<Food> _writeOwnFood(
+    String id,
+    FoodTableCompanion Function(Food stored) changes,
+  ) => transaction(() async {
+    final row = select(foodTable)..where((food) => food.id.equals(id));
+    final stored = await row.getSingle();
+    if (!stored.own || stored.deleted) return stored;
+    await (update(
+      foodTable,
+    )..where((food) => food.id.equals(id))).write(changes(stored));
+    _ownFoodSaved.add(null);
+    return row.getSingle();
+  });
+
+  /// The IDs of the foods deleted on the phone.
+  Future<Set<String>> deletedFoodIds() async => {
+    for (final food in await (select(
+      foodTable,
+    )..where((food) => food.deleted)).get())
+      food.id,
+  };
+
   /// The own foods with a change the server hasn't confirmed and will be
   /// sent, in the order they were made.
   Future<List<Food>> unsentOwnFoods() =>
@@ -274,17 +346,20 @@ class AppDatabase extends _$AppDatabase {
           .get();
 
   /// The phone's foods whose Arabic or English name contains [query],
-  /// ignoring case, the trainee's own first, as the server ranks them. This
-  /// is the search without a connection (decision 20).
+  /// ignoring case, the trainee's own first, as the server ranks them,
+  /// without deleted ones. This is the search without a connection
+  /// (decision 20).
   Future<List<Food>> searchStoredFoods(String query) async {
     final typed = query.toLowerCase();
     bool matches(String? name) =>
         name != null && name.toLowerCase().contains(typed);
     final foods =
-        await (select(foodTable)..orderBy([
-              (food) => OrderingTerm.desc(food.own),
-              (food) => OrderingTerm.asc(food.id),
-            ]))
+        await (select(foodTable)
+              ..where((food) => food.deleted.not())
+              ..orderBy([
+                (food) => OrderingTerm.desc(food.own),
+                (food) => OrderingTerm.asc(food.id),
+              ]))
             .get();
     return [
       for (final food in foods)
@@ -295,10 +370,14 @@ class AppDatabase extends _$AppDatabase {
   /// The phone's food with the barcode [code], or with its twin (see
   /// [barcodeTwins]). When several have it, the trainee's own wins over a
   /// catalog food, and of own foods the newest, which has the largest
-  /// UUIDv7 ID, as on the server (decision 40). Null when none has it.
+  /// UUIDv7 ID, as on the server (decision 40). A deleted food has none.
+  /// Null when none has it.
   Future<Food?> findStoredFoodByBarcode(String code) =>
       (select(foodTable)
-            ..where((food) => food.barcode.isIn(barcodeTwins(code)))
+            ..where(
+              (food) =>
+                  food.barcode.isIn(barcodeTwins(code)) & food.deleted.not(),
+            )
             ..orderBy([
               (food) => OrderingTerm.desc(food.own),
               (food) => OrderingTerm.desc(food.id),
@@ -535,7 +614,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// The 20 foods logged most recently, newest first, each with the amount
   /// and calories (in tenths) it was last logged with. Deleted entries
-  /// don't count.
+  /// don't count, and deleted foods don't show.
   ///
   /// Like the diary, entries logged in the same second are ordered by ID,
   /// which grows with time.
@@ -553,7 +632,7 @@ class AppDatabase extends _$AppDatabase {
         'FROM food_log_entries WHERE NOT deleted'
         ') AS latest '
         'JOIN foods ON foods.id = latest.food_id '
-        'WHERE latest.newest = 1 '
+        'WHERE latest.newest = 1 AND NOT foods.deleted '
         'ORDER BY latest.logged_at DESC, latest.id DESC '
         'LIMIT 20',
         readsFrom: {foodTable, foodLogEntryTable},
