@@ -57,6 +57,7 @@ class _AmountScreenState extends State<AmountScreen> {
   /// Set once Add was tapped with an amount the server would refuse.
   var _showError = false;
   var _saving = false;
+  var _editing = false;
 
   @override
   void dispose() {
@@ -64,27 +65,36 @@ class _AmountScreenState extends State<AmountScreen> {
     super.dispose();
   }
 
-  /// Opens the change form of the food. The food is stored first: the form
-  /// changes the phone's row, which a food from the server may not have yet.
+  /// Opens the change form of the food, once, and not while Add saves. The
+  /// food is stored first: the form changes the phone's row, which a food
+  /// from the server may not have yet. A food deleted there closes this
+  /// step, not a screen above it.
   Future<void> _edit() async {
-    await widget.database.storeFood(_food);
-    if (!mounted) return;
-    final changed = await Navigator.push<Food>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            OwnFoodFormScreen(database: widget.database, food: _food),
-      ),
-    );
-    if (changed == null || !mounted) return;
-    if (changed.deleted) {
-      Navigator.pop(context);
-    } else {
-      setState(() => _food = changed);
+    if (_saving || _editing) return;
+    setState(() => _editing = true);
+    try {
+      await widget.database.storeFood(_food);
+      if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
+      final changed = await Navigator.push<Food>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              OwnFoodFormScreen(database: widget.database, food: _food),
+        ),
+      );
+      if (changed == null || !mounted) return;
+      if (changed.deleted) {
+        Navigator.of(context).removeRoute(ModalRoute.of(context)!);
+      } else {
+        setState(() => _food = changed);
+      }
+    } finally {
+      if (mounted) setState(() => _editing = false);
     }
   }
 
   Future<void> _log() async {
+    if (_saving || _editing) return;
     final amount = _input.amount;
     if (amount == null) {
       setState(() => _showError = true);
@@ -116,7 +126,7 @@ class _AmountScreenState extends State<AmountScreen> {
             IconButton(
               tooltip: l10n.changeFoodTooltip,
               icon: const Icon(Icons.edit_outlined),
-              onPressed: _edit,
+              onPressed: _saving || _editing ? null : _edit,
             ),
         ],
       ),
@@ -157,7 +167,7 @@ class _AmountScreenState extends State<AmountScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: _saving ? null : _log,
+                  onPressed: _saving || _editing ? null : _log,
                   child: Text(l10n.logButton(_meal.label(l10n))),
                 ),
               ),

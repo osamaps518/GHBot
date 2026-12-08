@@ -54,6 +54,25 @@ class _SlowDatabase extends AppDatabase {
   }
 }
 
+/// A database whose stores of a food wait for [hold], once it is set.
+class _HeldStoreDatabase extends AppDatabase {
+  _HeldStoreDatabase()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  Completer<void>? hold;
+
+  @override
+  Future<void> storeFood(Food food) async {
+    await hold?.future;
+    return super.storeFood(food);
+  }
+}
+
 /// A database where a pull stores the delete of [deleted] between the
 /// search's read of the matching foods and its read of the deleted IDs.
 class _DeleteBetweenReads extends AppDatabase {
@@ -561,6 +580,27 @@ void main() {
     await tester.tap(find.byTooltip(english.clearSearch));
     await tester.pumpAndSettle();
     expect(_tile('Home yogurt'), findsNothing);
+  });
+
+  testWidgets('two taps on an edit icon while the food is stored open one '
+      'form, and one Back returns to the search', (tester) async {
+    final database = _HeldStoreDatabase();
+    addTearDown(database.close);
+    await _pumpSearch(tester, FakeBackend(), database: database);
+    await _addYogurt(database);
+    await _search(tester, 'yogurt');
+
+    database.hold = Completer();
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.tap(editIcon('Home yogurt'));
+    database.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(english.editFood), findsOne);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text(english.editFood), findsNothing);
+    expect(find.byType(FoodSearchScreen), findsOne);
   });
 
   group('adding a food', () {

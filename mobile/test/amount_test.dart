@@ -11,6 +11,7 @@ import 'package:ghbot/food_log/amount_screen.dart';
 import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
+import 'package:ghbot/foods/own_food_form_screen.dart';
 import 'package:ghbot/l10n/app_localizations.dart';
 
 import 'fake_backend.dart';
@@ -67,6 +68,25 @@ class _SlowDatabase extends AppDatabase {
       diaryDay: diaryDay,
       loggedAt: loggedAt,
     );
+  }
+}
+
+/// A database whose stores of a food wait for [hold], once it is set.
+class _HeldStoreDatabase extends AppDatabase {
+  _HeldStoreDatabase()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  Completer<void>? hold;
+
+  @override
+  Future<void> storeFood(Food food) async {
+    await hold?.future;
+    return super.storeFood(food);
   }
 }
 
@@ -466,6 +486,68 @@ void main() {
       expect(closedWith, [null]);
       expect(find.byType(AmountScreen), findsNothing);
       expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
+    });
+  });
+
+  group('an own food, edit and Log together', () {
+    final dates = Food(
+      id: 'dates',
+      nameAr: null,
+      nameEn: 'Date maamoul',
+      per100g: const Nutrients(
+        calories: 4420,
+        protein: 56,
+        carbs: 640,
+        fat: 182,
+      ),
+      own: true,
+      revision: 1,
+      sentRevision: 1,
+    );
+
+    testWidgets('two taps on edit while it prepares open one form, and '
+        'deleting there closes the step', (tester) async {
+      final database = _HeldStoreDatabase();
+      addTearDown(database.close);
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+
+      database.hold = Completer();
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      database.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(OwnFoodFormScreen), findsOne);
+
+      await tester.tap(find.text(english.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(english.delete),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(closedWith, [null]);
+      expect(find.byType(AmountScreen), findsNothing);
+      expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
+    });
+
+    testWidgets('an edit tap while Log is pending opens nothing, and Log '
+        'finishes', (tester) async {
+      final database = _SlowDatabase();
+      addTearDown(database.close);
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pump();
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      expect(find.byType(OwnFoodFormScreen), findsNothing);
+
+      database.save.complete();
+      await tester.pumpAndSettle();
+      expect(closedWith, [true]);
     });
   });
 
