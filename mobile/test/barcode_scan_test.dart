@@ -16,20 +16,8 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'fake_backend.dart';
 
-const _labnehJson = {
-  'id': 'labneh',
-  'name_ar': 'لبنة',
-  'name_en': 'Labneh',
-  'calories': 190.0,
-  'protein': 6.0,
-  'carbs': 4.0,
-  'fat': 17.0,
-  'units': <String, Object?>{},
-  'density': null,
-  'barcode': '6251003451205',
-  'own': false,
-  'revision': 0,
-};
+/// Cooked rice with a barcode on its package.
+final _packagedRiceJson = {...riceJson, 'barcode': '6251003451205'};
 
 /// A scanner screen opened from a screen saying "previous screen", with a
 /// camera the test drives through [scan].
@@ -112,7 +100,7 @@ void main() {
   late AppDatabase database;
 
   setUp(() {
-    backend = FakeBackend()..foods = [riceJson, oilJson, _labnehJson];
+    backend = FakeBackend()..foods = [_packagedRiceJson, oilJson];
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -137,7 +125,7 @@ void main() {
 
     await scanner.scan('6251003451205');
 
-    expect(scanner.popped?.id, 'labneh');
+    expect(scanner.popped?.id, 'rice');
     expect(find.text('open'), findsOneWidget);
   });
 

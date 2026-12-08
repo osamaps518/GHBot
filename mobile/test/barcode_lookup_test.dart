@@ -13,20 +13,8 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'fake_backend.dart';
 
-const _labnehJson = {
-  'id': 'labneh',
-  'name_ar': 'لبنة',
-  'name_en': 'Labneh',
-  'calories': 190.0,
-  'protein': 6.0,
-  'carbs': 4.0,
-  'fat': 17.0,
-  'units': <String, Object?>{},
-  'density': null,
-  'barcode': '6251003451205',
-  'own': false,
-  'revision': 0,
-};
+/// Cooked rice with a barcode on its package.
+final _packagedRiceJson = {...riceJson, 'barcode': '6251003451205'};
 
 void main() {
   late FakeBackend backend;
@@ -36,7 +24,7 @@ void main() {
   setUp(() async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
-    backend = FakeBackend()..foods = [riceJson, oilJson, _labnehJson];
+    backend = FakeBackend()..foods = [_packagedRiceJson, oilJson];
     final session = AuthSession(
       ApiClient(client: backend.client, baseUrl: 'http://backend.test'),
     );
@@ -64,14 +52,14 @@ void main() {
 
   test('a food on the phone is found without asking the server, even '
       'online', () async {
-    await database.storeFood(Food.fromJson(_labnehJson));
+    await database.storeFood(Food.fromJson(_packagedRiceJson));
 
-    expect(await lookUp('6251003451205'), found('labneh'));
+    expect(await lookUp('6251003451205'), found('rice'));
     expect(barcodeRequests(), isEmpty);
   });
 
   test('a food only the server has is found by asking it', () async {
-    expect(await lookUp('6251003451205'), found('labneh'));
+    expect(await lookUp('6251003451205'), found('rice'));
     expect(
       [
         for (final request in backend.requests)
@@ -112,10 +100,10 @@ void main() {
   });
 
   test('a food on the phone is found offline', () async {
-    await database.storeFood(Food.fromJson(_labnehJson));
+    await database.storeFood(Food.fromJson(_packagedRiceJson));
     backend.offline = true;
 
-    expect(await lookUp('6251003451205'), found('labneh'));
+    expect(await lookUp('6251003451205'), found('rice'));
     expect(barcodeRequests(), isEmpty);
   });
 }
