@@ -187,4 +187,37 @@ void main() {
     final stored = (await database.select(database.foodTable).get()).single;
     expect([stored.revision, stored.per100g.calories], [1, 4420]);
   });
+
+  testWidgets('Delete asks first: Cancel keeps the food, Delete marks it '
+      'deleted and closes with it', (tester) async {
+    final (database, closedWith) = await _pumpForm(tester, change: true);
+    final inDialog = find.byType(AlertDialog);
+
+    await tester.tap(find.text(english.delete));
+    await tester.pumpAndSettle();
+    expect(find.text(english.deleteEntryTitle('Date maamoul')), findsOne);
+    expect(find.text(english.deleteFoodBody), findsOne);
+    await tester.tap(
+      find.descendant(of: inDialog, matching: find.text(english.cancel)),
+    );
+    await tester.pumpAndSettle();
+    expect(inDialog, findsNothing);
+    expect(find.text(english.editFood), findsOneWidget);
+    expect(
+      (await database.select(database.foodTable).get()).single.deleted,
+      false,
+    );
+
+    await tester.tap(find.text(english.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: inDialog, matching: find.text(english.delete)),
+    );
+    await tester.pumpAndSettle();
+
+    final stored = (await database.select(database.foodTable).get()).single;
+    expect([stored.deleted, stored.revision], [true, 2]);
+    expect(closedWith.single?.deleted, true);
+    expect(find.text(english.editFood), findsNothing);
+  });
 }

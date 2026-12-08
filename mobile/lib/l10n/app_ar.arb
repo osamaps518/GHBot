@@ -306,6 +306,10 @@
   "@changeKeepsEntries": {
     "description": "Note on the change form: entries logged before keep the values they were logged with."
   },
+  "deleteFoodBody": "لن يظهر هذا الطعام في البحث ولا عند مسح الباركود. ما سجّلته منه من قبل يبقى في يومياتك كما هو. لا يمكن التراجع عن الحذف.",
+  "@deleteFoodBody": {
+    "description": "Body of the dialog that asks before deleting an own food."
+  },
   "nameInArabic": "الاسم بالعربية",
   "nameInEnglish": "الاسم بالإنجليزية",
   "namesHint": "اكتب اسمًا واحدًا على الأقل، بالعربية أو بالإنجليزية.",

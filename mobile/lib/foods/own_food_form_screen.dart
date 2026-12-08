@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/database.dart';
+import '../core/theme.dart';
 import '../core/typed_number.dart';
 import '../l10n/app_localizations.dart';
 import 'food.dart';
@@ -133,6 +134,20 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
     }
   }
 
+  /// Asks first, then deletes the food and closes with it, as stored.
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _DeleteDialog(food: widget.food!),
+    );
+    if (!(confirmed ?? false)) return;
+    setState(() => _saving = true);
+    final food = await widget.database.deleteOwnFood(widget.food!.id);
+    if (mounted && ModalRoute.of(context)!.isCurrent) {
+      Navigator.pop(context, food);
+    }
+  }
+
   void _changed() => setState(() {});
 
   @override
@@ -143,6 +158,17 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.food == null ? l10n.newFood : l10n.editFood),
+        actions: [
+          if (widget.food != null) ...[
+            TextButton.icon(
+              style: deleteButtonStyle(Theme.of(context)),
+              onPressed: _saving ? null : _delete,
+              icon: const Icon(Icons.delete_outline),
+              label: Text(l10n.delete),
+            ),
+            const SizedBox(width: 8),
+          ],
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -192,6 +218,35 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Asks whether to delete [food], saying what it means: gone from search
+/// and scans, kept in the diary, no way back. Pops true on Delete.
+class _DeleteDialog extends StatelessWidget {
+  const _DeleteDialog({required this.food});
+
+  final Food food;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final languageCode = Localizations.localeOf(context).languageCode;
+    return AlertDialog(
+      title: Text(l10n.deleteEntryTitle(food.name(languageCode))),
+      content: Text(l10n.deleteFoodBody),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.cancel),
+        ),
+        TextButton(
+          style: deleteButtonStyle(Theme.of(context)),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.delete),
+        ),
+      ],
     );
   }
 }

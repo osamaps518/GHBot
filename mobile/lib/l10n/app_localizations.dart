@@ -572,6 +572,12 @@ abstract class AppLocalizations {
   /// **'ما سجّلته من قبل بهذا الطعام يبقى بقيمه القديمة.'**
   String get changeKeepsEntries;
 
+  /// Body of the dialog that asks before deleting an own food.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن يظهر هذا الطعام في البحث ولا عند مسح الباركود. ما سجّلته منه من قبل يبقى في يومياتك كما هو. لا يمكن التراجع عن الحذف.'**
+  String get deleteFoodBody;
+
   /// No description provided for @nameInArabic.
   ///
   /// In ar, this message translates to:

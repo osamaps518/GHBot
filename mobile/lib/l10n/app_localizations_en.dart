@@ -351,6 +351,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'What you logged before with this food keeps its old values.';
 
   @override
+  String get deleteFoodBody =>
+      'This food won\'t show in search or when you scan a barcode. What you logged with it stays in your diary as it is. This can\'t be undone.';
+
+  @override
   String get nameInArabic => 'Name in Arabic';
 
   @override
