@@ -685,6 +685,33 @@ void main() {
     expect(_tile('Home yogurt'), findsOne);
   });
 
+  testWidgets("an own food the server sent, not on the phone yet, changes "
+      'under its ID from a result', (tester) async {
+    final backend = FakeBackend();
+    final other = _memoryDatabase();
+    final yogurt = await _addYogurt(other);
+    final (database, _, foodsApi) = await _pumpSearch(tester, backend);
+    await foodsApi.send(other, yogurt);
+    expect(await database.select(database.foodTable).get(), isEmpty);
+    await _search(tester, 'yogurt');
+
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nameEn')),
+      'Thick yogurt',
+    );
+    await tester.tap(find.text(english.save));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+    final stored = await database.select(database.foodTable).getSingle();
+    expect(
+      [stored.id, stored.nameEn, stored.revision],
+      [yogurt.id, 'Thick yogurt', 2],
+    );
+    expect(_tile('Thick yogurt'), findsOne);
+  });
+
   group('adding a food', () {
     /// The text in the form's field with the key [key].
     String typed(WidgetTester tester, String key) =>

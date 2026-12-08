@@ -526,6 +526,51 @@ void main() {
       );
     });
 
+    testWidgets("a food the server sent, not on the phone yet, changes under "
+        'its ID, and the typed grams stay', (tester) async {
+      final database = _memoryDatabase();
+      final sent = Food(
+        id: 'sent-dates',
+        nameAr: null,
+        nameEn: 'Date maamoul',
+        per100g: const Nutrients(
+          calories: 4420,
+          protein: 56,
+          carbs: 640,
+          fat: 182,
+        ),
+        own: true,
+        revision: 1,
+        sentRevision: 1,
+      );
+      final closedWith = await _pumpAmount(tester, database, food: sent);
+      await tester.enterText(find.byType(TextField), '237.5');
+
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('calories')), '200');
+      await tester.tap(find.text(english.save));
+      await tester.pumpAndSettle();
+
+      final stored = await database.select(database.foodTable).getSingle();
+      expect(
+        [stored.id, stored.revision, stored.per100g.calories],
+        ['sent-dates', 2, 2000],
+      );
+      expect(find.text('237.5'), findsOne);
+      expect(find.text('475'), findsOne);
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pumpAndSettle();
+      expect(closedWith, [true]);
+      final entry = await database
+          .select(database.foodLogEntryTable)
+          .getSingle();
+      expect(
+        [entry.grams, entry.per100g.calories, entry.totals.calories],
+        [2375, 2000, 4750],
+      );
+    });
+
     testWidgets('deleted by a pull while open, Log closes the screen and '
         'logs nothing', (tester) async {
       final database = _memoryDatabase();
