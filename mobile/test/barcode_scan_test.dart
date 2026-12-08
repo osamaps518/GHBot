@@ -171,10 +171,19 @@ void main() {
     expect(find.text(english.searchByName), findsOneWidget);
   });
 
-  testWidgets('add opens the form with the code, and the saved food is the '
-      'answer', (tester) async {
+  testWidgets('a lookup that failed stays until the trainee decides, and add '
+      'keeps the code on the saved food', (tester) async {
     final scanner = await openScanner(tester);
+    backend.offline = true;
     await scanner.scan('6251234567898');
+    final requests = backend.requests.length;
+    expect(find.text(english.lookupFailedTitle), findsOneWidget);
+
+    backend.offline = false;
+    await tester.pump(const Duration(minutes: 5));
+
+    expect(find.text(english.lookupFailedTitle), findsOneWidget);
+    expect(backend.requests, hasLength(requests));
 
     await tester.tap(find.text(english.addOwnFood));
     await tester.pumpAndSettle();
@@ -190,7 +199,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(scanner.popped?.barcode, '6251234567898');
-    expect(scanner.popped?.own, isTrue);
+    expect((await database.unsentOwnFoods()).single.barcode, '6251234567898');
   });
 
   testWidgets('back from the form stays on the not found screen', (
