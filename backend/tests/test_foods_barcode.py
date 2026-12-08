@@ -139,6 +139,13 @@ def test_barcode_must_be_8_to_14_digits(client, auth_headers, code):
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("code", ["12345678", "12345678901234"])
+def test_barcode_accepts_8_and_14_digits(client, auth_headers, code):
+    response = client.get(f"/foods/barcode/{code}", headers=auth_headers())
+
+    assert response.status_code == 404
+
+
 def test_barcode_requires_sign_in(client):
     assert client.get("/foods/barcode/2999000000017").status_code == 401
 
