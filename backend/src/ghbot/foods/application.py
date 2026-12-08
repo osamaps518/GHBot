@@ -146,7 +146,7 @@ def _sent_foods(user_id: UUID) -> Select[tuple[object, ...]]:
     return visible_foods(user_id).with_only_columns(*_SENT_COLUMNS)
 
 
-def barcode_twins(code: str) -> list[str]:
+def _barcode_twins(code: str) -> list[str]:
     """Return the code and its UPC-A or EAN-13 equivalent, if any."""
     if len(code) == 12:
         return [code, "0" + code]
@@ -161,7 +161,7 @@ async def find_by_barcode(
     """Return a visible barcode match, preferring own foods and then the largest ID."""
     statement = (
         _sent_foods(user_id)
-        .where(Food.barcode.in_(barcode_twins(code)))
+        .where(Food.barcode.in_(_barcode_twins(code)))
         .order_by(desc(Food.owner_id.is_not(None)), desc(Food.id))
         .limit(1)
     )
