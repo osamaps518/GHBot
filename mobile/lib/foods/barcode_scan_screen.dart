@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../core/database.dart';
+import '../core/error_views.dart';
 import '../core/theme.dart';
 import '../l10n/app_localizations.dart';
 import 'barcode_lookup.dart';
@@ -414,7 +415,7 @@ class _Unavailable extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
               children: [
-                if (note case final note?) _ConnectionNote(text: note),
+                if (note case final note?) OfflineNote(text: note),
                 if (code case final code?) _CodeCard(code: code),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -465,36 +466,6 @@ class _SearchByNameButton extends StatelessWidget {
       onPressed: onPressed,
       icon: const Icon(Icons.search),
       label: Text(AppLocalizations.of(context)!.searchByName),
-    );
-  }
-}
-
-/// "Couldn't connect." with the offline icon.
-class _ConnectionNote extends StatelessWidget {
-  const _ConnectionNote({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Row(
-          spacing: 10,
-          children: [
-            Icon(Icons.wifi_off, color: muted),
-            Expanded(
-              child: Text(
-                text,
-                style: Theme.of(context).textTheme.bodyMedium!
-                    .copyWith(color: muted),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

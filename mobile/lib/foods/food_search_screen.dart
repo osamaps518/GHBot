@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../core/api_failure.dart';
 import '../core/database.dart';
+import '../core/error_views.dart';
 import '../food_log/entry.dart';
 import '../l10n/app_localizations.dart';
 import 'barcode_scan_screen.dart';
@@ -196,7 +197,13 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          if (results != null && results.offline) const _OfflineNote(),
+          if (results != null && results.offline)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 12),
+              child: OfflineNote(
+                text: AppLocalizations.of(context)!.searchOffline,
+              ),
+            ),
           _SearchField(
             controller: _text,
             onChanged: _onChanged,
@@ -269,38 +276,6 @@ class _SearchField extends StatelessWidget {
               onPressed: onScan,
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Says the results come from the phone, and that other foods need a
-/// connection (decision 20).
-class _OfflineNote extends StatelessWidget {
-  const _OfflineNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: 12),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            spacing: 10,
-            children: [
-              Icon(Icons.wifi_off, color: muted),
-              Expanded(
-                child: Text(
-                  AppLocalizations.of(context)!.searchOffline,
-                  style: Theme.of(context).textTheme.bodyMedium!
-                      .copyWith(color: muted),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
