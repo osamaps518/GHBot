@@ -310,6 +310,10 @@
   "@deleteFoodBody": {
     "description": "Body of the dialog that asks before deleting an own food."
   },
+  "changeFoodTooltip": "تعديل",
+  "@changeFoodTooltip": {
+    "description": "Tooltip of the edit icon on an own food's row, which opens its change form."
+  },
   "nameInArabic": "الاسم بالعربية",
   "nameInEnglish": "الاسم بالإنجليزية",
   "namesHint": "اكتب اسمًا واحدًا على الأقل، بالعربية أو بالإنجليزية.",

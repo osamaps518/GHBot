@@ -355,6 +355,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'لن يظهر هذا الطعام في البحث ولا عند مسح الباركود. ما سجّلته منه من قبل يبقى في يومياتك كما هو. لا يمكن التراجع عن الحذف.';
 
   @override
+  String get changeFoodTooltip => 'تعديل';
+
+  @override
   String get nameInArabic => 'الاسم بالعربية';
 
   @override

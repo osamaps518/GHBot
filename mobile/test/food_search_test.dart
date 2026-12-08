@@ -401,6 +401,90 @@ void main() {
     expect(_tile('Yogurt'), findsOne);
   });
 
+  /// The edit icon on the tile of [name].
+  Finder editIcon(String name) => find.descendant(
+    of: _tile(name),
+    matching: find.byTooltip(english.changeFoodTooltip),
+  );
+
+  testWidgets('only own foods have the edit icon, in results and in recent '
+      'foods; tapping it opens the form and chooses nothing', (tester) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, chosen, _) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await database.logEntry(
+      food: yogurt,
+      meal: const DiaryMeal(Meal.lunch),
+      amount: const EntryAmount.grams(1000),
+      diaryDay: '2026-11-23',
+      loggedAt: DateTime.utc(2026, 11, 23, 12),
+    );
+    await tester.pumpAndSettle();
+    expect(editIcon('Home yogurt'), findsOne);
+
+    await _search(tester, 'yogurt');
+    expect(editIcon('Home yogurt'), findsOne);
+    expect(editIcon('Yogurt'), findsNothing);
+
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.pumpAndSettle();
+    expect(find.text(english.editFood), findsOne);
+    expect(chosen, isEmpty);
+  });
+
+  testWidgets('changing an own food from a result shows its new name in the '
+      'results', (tester) async {
+    final backend = FakeBackend();
+    final (database, _, _) = await _pumpSearch(tester, backend);
+    await _addYogurt(database);
+    await _search(tester, 'yogurt');
+
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nameEn')),
+      'Thick yogurt',
+    );
+    await tester.tap(find.text(english.save));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Thick yogurt'), findsOne);
+  });
+
+  testWidgets('deleting an own food from a result removes it from the '
+      'results and from recent foods', (tester) async {
+    final backend = FakeBackend();
+    final (database, _, _) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await database.logEntry(
+      food: yogurt,
+      meal: const DiaryMeal(Meal.lunch),
+      amount: const EntryAmount.grams(1000),
+      diaryDay: '2026-11-23',
+      loggedAt: DateTime.utc(2026, 11, 23, 12),
+    );
+    await _search(tester, 'yogurt');
+    expect(_tile('Home yogurt'), findsOne);
+
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(english.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(english.delete),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(_tile('Home yogurt'), findsNothing);
+
+    await tester.tap(find.byTooltip(english.clearSearch));
+    await tester.pumpAndSettle();
+    expect(_tile('Home yogurt'), findsNothing);
+  });
+
   group('adding a food', () {
     /// The text in the form's field with the key [key].
     String typed(WidgetTester tester, String key) =>
