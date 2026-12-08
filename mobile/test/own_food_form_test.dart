@@ -220,4 +220,19 @@ void main() {
     expect(closedWith.single?.deleted, true);
     expect(find.text(english.editFood), findsNothing);
   });
+
+  testWidgets('two taps on Save before the next frame change the food once', (
+    tester,
+  ) async {
+    final (database, closedWith) = await _pumpForm(tester, change: true);
+
+    await _type(tester, 'calories', '450');
+    await tester.tap(find.text(english.save));
+    await tester.tap(find.text(english.save));
+    await tester.pumpAndSettle();
+
+    final stored = (await database.select(database.foodTable).get()).single;
+    expect([stored.revision, stored.per100g.calories], [2, 4500]);
+    expect(closedWith.map((food) => food?.revision), [2]);
+  });
 }

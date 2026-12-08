@@ -113,6 +113,7 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
       setState(() => _showErrors = true);
       return;
     }
+    if (_saving) return;
     setState(() => _saving = true);
     final changing = widget.food;
     final food = changing == null
@@ -129,22 +130,35 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
             per100g: per100g,
             barcode: draft.barcode,
           );
-    if (mounted && ModalRoute.of(context)!.isCurrent) {
-      Navigator.pop(context, food);
-    }
+    _closeWith(food);
   }
 
-  /// Asks first, then deletes the food and closes with it, as stored.
+  /// Asks first, then deletes the food and closes with it, as stored. The
+  /// form takes no other save or delete from the first tap to the end.
   Future<void> _delete() async {
+    if (_saving) return;
+    setState(() => _saving = true);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => _DeleteDialog(food: widget.food!),
     );
-    if (!(confirmed ?? false)) return;
-    setState(() => _saving = true);
+    if (!mounted) return;
+    if (!(confirmed ?? false) || !ModalRoute.of(context)!.isCurrent) {
+      setState(() => _saving = false);
+      return;
+    }
     final food = await widget.database.deleteOwnFood(widget.food!.id);
-    if (mounted && ModalRoute.of(context)!.isCurrent) {
+    _closeWith(food);
+  }
+
+  /// Closes the form with [food], as stored, unless Back closed it or
+  /// another screen covers it: then the form is free again.
+  void _closeWith(Food food) {
+    if (!mounted) return;
+    if (ModalRoute.of(context)!.isCurrent) {
       Navigator.pop(context, food);
+    } else {
+      setState(() => _saving = false);
     }
   }
 
