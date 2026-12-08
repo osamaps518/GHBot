@@ -72,6 +72,12 @@ const _darkOrange = Color(0xFFD9661A);
 const _offWhite = Color(0xFFF2F2F0);
 const _darkCard = Color(0xFF1D1D20);
 
+/// What is drawn over the camera on the scanner screen: the frame and text
+/// in white and the scan line in tangerine, in light and dark. The camera
+/// image is dark in both, so neither follows the theme (#51).
+const scannerInk = Colors.white;
+const scannerLine = _tangerine;
+
 /// The emphasized value in a targets explanation row.
 TextStyle targetsRowValueStyle(ThemeData theme) =>
     theme.textTheme.bodyLarge!.copyWith(fontWeight: FontWeight.w600);

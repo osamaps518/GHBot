@@ -1,0 +1,164 @@
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghbot/auth/auth_session.dart';
+import 'package:ghbot/core/api_client.dart';
+import 'package:ghbot/core/database.dart';
+import 'package:ghbot/core/theme.dart';
+import 'package:ghbot/foods/barcode_scan_screen.dart';
+import 'package:ghbot/foods/food.dart';
+import 'package:ghbot/foods/foods_api.dart';
+import 'package:ghbot/l10n/app_localizations.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'fake_backend.dart';
+
+const _labnehJson = {
+  'id': 'labneh',
+  'name_ar': 'لبنة',
+  'name_en': 'Labneh',
+  'calories': 190.0,
+  'protein': 6.0,
+  'carbs': 4.0,
+  'fat': 17.0,
+  'units': <String, Object?>{},
+  'density': null,
+  'barcode': '6251003451205',
+  'own': false,
+  'revision': 0,
+};
+
+/// A scanner screen opened from a screen saying "previous screen", with a
+/// camera the test drives through [scan].
+class _Scanner {
+  _Scanner(this.tester, this.backend, this.database);
+
+  final WidgetTester tester;
+  final FakeBackend backend;
+  final AppDatabase database;
+
+  /// What the scanner screen popped with, once it has.
+  Food? popped;
+  var closed = false;
+
+  late ValueChanged<String> _onCode;
+
+  /// Reads [code] as the camera would.
+  Future<void> scan(String code) async {
+    _onCode(code);
+    await tester.pumpAndSettle();
+  }
+
+  Widget _camera({required ValueChanged<String> onCode}) {
+    _onCode = onCode;
+    return const SizedBox.expand();
+  }
+
+  Future<void> open({Locale locale = const Locale('en')}) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.withData({'dev_subject': 'alice'});
+    final session = AuthSession(
+      ApiClient(client: backend.client, baseUrl: 'http://backend.test'),
+    );
+    await session.restoreSignIn();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        theme: lightTheme,
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              popped = await Navigator.push<Food>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => BarcodeScanScreen(
+                    database: database,
+                    foodsApi: FoodsApi(session),
+                    camera: _camera,
+                  ),
+                ),
+              );
+              closed = true;
+            },
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+}
+
+void main() {
+  final english = lookupAppLocalizations(const Locale('en'));
+  late FakeBackend backend;
+  late AppDatabase database;
+
+  setUp(() {
+    backend = FakeBackend()..foods = [riceJson, oilJson, _labnehJson];
+    database = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase.memory(),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    addTearDown(database.close);
+  });
+
+  Future<_Scanner> openScanner(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final scanner = _Scanner(tester, backend, database);
+    await scanner.open();
+    return scanner;
+  }
+
+  testWidgets('a code found closes the scanner with its food', (tester) async {
+    final scanner = await openScanner(tester);
+    expect(find.text(english.scanHint), findsOneWidget);
+
+    await scanner.scan('6251003451205');
+
+    expect(scanner.popped?.id, 'labneh');
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('a code that is not 8 to 14 digits is ignored', (tester) async {
+    final scanner = await openScanner(tester);
+
+    await scanner.scan('1234567');
+    await scanner.scan('123456789012345');
+    await scanner.scan('12345678a');
+
+    expect(backend.requests, isEmpty);
+    expect(find.text(english.scanHint), findsOneWidget);
+  });
+
+  testWidgets('search by name closes the scanner with nothing', (tester) async {
+    final scanner = await openScanner(tester);
+
+    await tester.tap(find.text(english.searchByName));
+    await tester.pumpAndSettle();
+
+    expect(scanner.closed, isTrue);
+    expect(scanner.popped, isNull);
+  });
+
+  testWidgets('the scanner builds in Arabic', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 2.75;
+    addTearDown(tester.view.reset);
+    final arabic = lookupAppLocalizations(const Locale('ar'));
+
+    await _Scanner(tester, backend, database).open(locale: const Locale('ar'));
+
+    expect(find.text(arabic.scanHint), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}

@@ -393,6 +393,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addOwnFood => 'Add your food';
 
   @override
+  String get scanTitle => 'Scan barcode';
+
+  @override
+  String get scanHint => 'Point the camera at the barcode on the package';
+
+  @override
+  String get scanAutomatic => 'It\'s read automatically.';
+
+  @override
+  String get searchByName => 'Search by name';
+
+  @override
   String mealName(String meal) {
     String _temp0 = intl.Intl.selectLogic(meal, {
       'breakfast': 'Breakfast',

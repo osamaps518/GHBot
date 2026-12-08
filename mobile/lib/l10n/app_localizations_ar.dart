@@ -396,6 +396,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addOwnFood => 'أضف طعامك';
 
   @override
+  String get scanTitle => 'مسح الرمز الشريطي';
+
+  @override
+  String get scanHint => 'وجّه الكاميرا نحو الرمز الشريطي على العبوة';
+
+  @override
+  String get scanAutomatic => 'يُقرأ الرمز تلقائيًا.';
+
+  @override
+  String get searchByName => 'البحث بالاسم';
+
+  @override
   String mealName(String meal) {
     String _temp0 = intl.Intl.selectLogic(meal, {
       'breakfast': 'الفطور',

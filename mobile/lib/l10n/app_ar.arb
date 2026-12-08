@@ -333,6 +333,10 @@
   "@addOwnFood": {
     "description": "Opens the form for a food the trainee adds, which only they see."
   },
+  "scanTitle": "مسح الرمز الشريطي",
+  "scanHint": "وجّه الكاميرا نحو الرمز الشريطي على العبوة",
+  "scanAutomatic": "يُقرأ الرمز تلقائيًا.",
+  "searchByName": "البحث بالاسم",
   "mealName": "{meal, select, breakfast{الفطور} lunch{الغداء} dinner{العشاء} other{}}",
   "@mealName": {
     "placeholders": {

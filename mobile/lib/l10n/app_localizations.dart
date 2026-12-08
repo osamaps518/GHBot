@@ -650,6 +650,30 @@ abstract class AppLocalizations {
   /// **'أضف طعامك'**
   String get addOwnFood;
 
+  /// No description provided for @scanTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح الرمز الشريطي'**
+  String get scanTitle;
+
+  /// No description provided for @scanHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'وجّه الكاميرا نحو الرمز الشريطي على العبوة'**
+  String get scanHint;
+
+  /// No description provided for @scanAutomatic.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُقرأ الرمز تلقائيًا.'**
+  String get scanAutomatic;
+
+  /// No description provided for @searchByName.
+  ///
+  /// In ar, this message translates to:
+  /// **'البحث بالاسم'**
+  String get searchByName;
+
   /// No description provided for @mealName.
   ///
   /// In ar, this message translates to:
