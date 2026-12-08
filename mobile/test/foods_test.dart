@@ -129,50 +129,37 @@ void main() {
     expect(foods.single.name('ar'), 'أرز أبيض مطبوخ');
   });
 
+  final maamoulJson = {
+    'id': 'maamoul',
+    'name_ar': 'معمول بالتمر',
+    'name_en': null,
+    'calories': 442.0,
+    'protein': 5.6,
+    'carbs': 64.0,
+    'fat': 18.2,
+    'units': <String, Object?>{},
+    'density': null,
+    'barcode': '6251003451205',
+    'own': true,
+    'deleted': false,
+    'revision': 3,
+  };
+
   test("an own food from the API is the server's copy, confirmed at its "
       'revision', () {
-    final food = Food.fromJson({
-      'id': 'maamoul',
-      'name_ar': 'معمول بالتمر',
-      'name_en': null,
-      'calories': 442.0,
-      'protein': 5.6,
-      'carbs': 64.0,
-      'fat': 18.2,
-      'units': <String, Object?>{},
-      'density': null,
-      'barcode': '6251003451205',
-      'own': true,
-      'deleted': false,
-      'revision': 3,
-    });
+    final food = Food.fromJson(maamoulJson);
 
     expect(
       [food.own, food.barcode, food.revision, food.sentRevision, food.refused],
       [true, '6251003451205', 3, 3, false],
     );
+    expect(food.deleted, isFalse);
   });
 
-  test('an own food the server says is deleted is deleted on the phone, '
-      'and a live one is not', () {
-    Map<String, Object?> maamoulJson({required bool deleted}) => {
-      'id': 'maamoul',
-      'name_ar': 'معمول بالتمر',
-      'name_en': null,
-      'calories': 442.0,
-      'protein': 5.6,
-      'carbs': 64.0,
-      'fat': 18.2,
-      'units': <String, Object?>{},
-      'density': null,
-      'barcode': null,
-      'own': true,
-      'deleted': deleted,
-      'revision': 4,
-    };
+  test('an own food the server says is deleted is deleted on the phone', () {
+    final food = Food.fromJson({...maamoulJson, 'deleted': true});
 
-    expect(Food.fromJson(maamoulJson(deleted: true)).deleted, isTrue);
-    expect(Food.fromJson(maamoulJson(deleted: false)).deleted, isFalse);
+    expect(food.deleted, isTrue);
   });
 
   group('storing a food from the server', () {
