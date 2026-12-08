@@ -53,7 +53,7 @@ class _SlowDatabase extends AppDatabase {
   final save = Completer<void>();
 
   @override
-  Future<void> logEntry({
+  Future<bool> logEntry({
     required Food food,
     required DiaryMeal meal,
     required EntryAmount amount,
@@ -61,7 +61,7 @@ class _SlowDatabase extends AppDatabase {
     required DateTime loggedAt,
   }) async {
     await save.future;
-    await super.logEntry(
+    return super.logEntry(
       food: food,
       meal: meal,
       amount: amount,
@@ -87,6 +87,37 @@ class _HeldStoreDatabase extends AppDatabase {
   Future<void> storeFood(Food food) async {
     await hold?.future;
     return super.storeFood(food);
+  }
+}
+
+/// A database whose change of an own food waits for [gate].
+class _HeldChangeDatabase extends AppDatabase {
+  _HeldChangeDatabase()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  final gate = Completer<void>();
+
+  @override
+  Future<Food> changeOwnFood(
+    Food food, {
+    required String? nameAr,
+    required String? nameEn,
+    required Nutrients per100g,
+    required String? barcode,
+  }) async {
+    await gate.future;
+    return super.changeOwnFood(
+      food,
+      nameAr: nameAr,
+      nameEn: nameEn,
+      per100g: per100g,
+      barcode: barcode,
+    );
   }
 }
 
@@ -461,6 +492,64 @@ void main() {
         [for (final entry in entries) entry.per100g.calories],
         [4420, 4500],
       );
+    });
+
+    testWidgets('changed after Back, it still shows and logs the saved '
+        'values at the same grams', (tester) async {
+      final database = _HeldChangeDatabase();
+      addTearDown(database.close);
+      final dates = await addDates(database);
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+      await tester.enterText(find.byType(TextField), '237.5');
+
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('calories')), '200');
+      await tester.tap(find.text(english.save));
+      await tester.pump();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      database.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text(english.caloriesPer100g('200')), findsOne);
+      expect(find.text('475'), findsOne);
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pumpAndSettle();
+      expect(closedWith, [true]);
+      final entry = await database
+          .select(database.foodLogEntryTable)
+          .getSingle();
+      expect(
+        [entry.grams, entry.per100g.calories, entry.totals.calories],
+        [2375, 2000, 4750],
+      );
+    });
+
+    testWidgets('deleted by a pull while open, Log closes the screen and '
+        'logs nothing', (tester) async {
+      final database = _memoryDatabase();
+      final dates = await addDates(database);
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+
+      await database.storeFood(
+        Food(
+          id: dates.id,
+          nameAr: dates.nameAr,
+          nameEn: dates.nameEn,
+          per100g: dates.per100g,
+          own: true,
+          revision: 2,
+          sentRevision: 2,
+          deleted: true,
+        ),
+      );
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pumpAndSettle();
+
+      expect(closedWith, [null]);
+      expect(find.byType(AmountScreen), findsNothing);
+      expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
     });
 
     testWidgets('deleted, the screen closes and logs nothing', (tester) async {

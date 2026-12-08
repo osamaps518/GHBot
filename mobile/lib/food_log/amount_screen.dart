@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/database.dart';
@@ -14,8 +16,8 @@ import 'meal.dart';
 /// the entry on the phone, on [diaryDay], and closes with `true`, unless Back
 /// closed the step while it saved: then another screen is on top and stays
 /// open. An own food has an edit icon in the bar: it opens the change form,
-/// and the step goes on with the changed food, or closes with nothing if the
-/// food was deleted there (decision 31).
+/// and the step goes on with the food as the phone stores it, or closes with
+/// nothing once the food is deleted, there or by a pull (decision 31).
 class AmountScreen extends StatefulWidget {
   const AmountScreen({
     super.key,
@@ -59,10 +61,31 @@ class _AmountScreenState extends State<AmountScreen> {
   var _saving = false;
   var _editing = false;
 
+  StreamSubscription<void>? _foodSaved;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.food.own) {
+      _foodSaved = widget.database.ownFoodSaved.listen((_) => _reloadFood());
+    }
+  }
+
   @override
   void dispose() {
+    unawaited(_foodSaved?.cancel());
     _input.dispose();
     super.dispose();
+  }
+
+  /// Takes the phone's row of the food as the one shown and logged, after
+  /// any change to an own food, so a change saved after the form was left
+  /// shows too. The typed amount stays.
+  Future<void> _reloadFood() async {
+    final stored = await widget.database.storedFood(_food.id);
+    if (mounted && stored != null && !stored.deleted) {
+      setState(() => _food = stored);
+    }
   }
 
   /// Opens the change form of the food, once, and not while Add saves. The
@@ -101,7 +124,7 @@ class _AmountScreenState extends State<AmountScreen> {
       return;
     }
     setState(() => _saving = true);
-    await widget.database.logEntry(
+    final logged = await widget.database.logEntry(
       food: _food,
       meal: _meal,
       amount: amount,
@@ -109,7 +132,7 @@ class _AmountScreenState extends State<AmountScreen> {
       loggedAt: DateTime.now(),
     );
     if (mounted && ModalRoute.of(context)!.isCurrent) {
-      Navigator.pop(context, true);
+      Navigator.pop(context, logged ? true : null);
     }
   }
 
