@@ -1039,3 +1039,50 @@ after the number; English says "cups" for anything but exactly 1, so 1.5 is
 "1.5 cups". Unit names are in Modern Standard Arabic, which replaces the
 colloquial words of the source list for medium piece, glass, bowl, sandwich,
 scoop and bunch.
+
+---
+
+## 40. Barcode
+
+**Status:** Accepted, 2026-12-08 (#67).
+
+The trainee scans a packaged food's barcode from the search screen instead of
+typing its name, and lands on the amount step.
+
+**The scanner.** The phone reads the barcode with `mobile_scanner` and its
+default model, which is bundled in the app. The other choice, a model that
+Google Play Services downloads, makes the app 3–10 MB smaller, but many Huawei
+phones have no Google Play Services, and the scanner would not work on them. We
+accept the extra size. The scanner reads EAN-13, EAN-8, UPC-A and UPC-E, the
+formats of products, so a QR code or any other code is ignored, and so is a code
+that is not 8 to 14 digits, the length decision 38 allows.
+
+**Lookup order.** The phone looks first, among the foods it keeps: the foods the
+trainee has logged and their own. Only if none has the code, the phone asks
+`GET /foods/barcode/{code}`. A food found on the phone never calls the server,
+even online. This fits decision 20: the catalog lookup stays on the server, and
+the phone looks first only among the foods it keeps, as offline search does. A
+catalog food the trainee never logged is found only online.
+
+When the server can't be asked (no connection, or an error), the screen says it
+couldn't check the code and offers to add an own food, with the code filled in,
+or to search by name. The phone doesn't check again when the connection
+returns: the trainee scans again.
+
+**Which food wins.** When several foods have the code, the trainee's own food
+wins over a catalog food, and among own foods the newest wins, the one with the
+largest ID (a UUIDv7 grows with time). The phone and the server use the same
+rule. A food the trainee added after a "not found" is found at the next scan,
+also offline.
+
+**12 and 13 digits.** UPC-A is EAN-13 with a leading 0, and a scanner may read
+the same product either way. A 12-digit code and the same code with a leading 0
+are one barcode: a lookup matches a stored barcode equal to either form, on the
+phone and on the server. Ten of the seeded Open Food Facts products are stored
+as `0` and 12 digits. Stored barcodes are not changed. A UPC-E code (8 digits)
+is matched only as read, not expanded to UPC-A.
+
+**The camera.** If the camera permission is refused, or the camera can't start,
+the screen says so and offers to add an own food (without a barcode) or search
+by name. For a refused permission it says where to allow it in the phone's
+settings. There is no "open settings" button, which would need another package.
