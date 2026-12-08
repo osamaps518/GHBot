@@ -32,6 +32,7 @@ Map<String, Object?> _milkJson({
   'density': density,
   'barcode': null,
   'own': false,
+  'deleted': false,
   'revision': 0,
 };
 
@@ -69,6 +70,7 @@ void main() {
       'density': null,
       'barcode': null,
       'own': false,
+      'deleted': false,
       'revision': 0,
     });
 
@@ -107,6 +109,7 @@ void main() {
             'density': null,
             'barcode': null,
             'own': false,
+            'deleted': false,
             'revision': 0,
           },
         ]),
@@ -139,6 +142,7 @@ void main() {
       'density': null,
       'barcode': '6251003451205',
       'own': true,
+      'deleted': false,
       'revision': 3,
     });
 
@@ -146,6 +150,28 @@ void main() {
       [food.own, food.barcode, food.revision, food.sentRevision, food.refused],
       [true, '6251003451205', 3, 3, false],
     );
+  });
+
+  test('an own food the server says is deleted is deleted on the phone, '
+      'and a live one is not', () {
+    Map<String, Object?> maamoulJson({required bool deleted}) => {
+      'id': 'maamoul',
+      'name_ar': 'معمول بالتمر',
+      'name_en': null,
+      'calories': 442.0,
+      'protein': 5.6,
+      'carbs': 64.0,
+      'fat': 18.2,
+      'units': <String, Object?>{},
+      'density': null,
+      'barcode': null,
+      'own': true,
+      'deleted': deleted,
+      'revision': 4,
+    };
+
+    expect(Food.fromJson(maamoulJson(deleted: true)).deleted, isTrue);
+    expect(Food.fromJson(maamoulJson(deleted: false)).deleted, isFalse);
   });
 
   group('storing a food from the server', () {
@@ -166,6 +192,7 @@ void main() {
       int? sentRevision,
       int calories = 0,
       bool refused = false,
+      bool deleted = false,
     }) => Food(
       id: 'maamoul',
       nameAr: 'معمول بالتمر',
@@ -175,6 +202,7 @@ void main() {
       revision: revision,
       sentRevision: sentRevision ?? revision,
       refused: refused,
+      deleted: deleted,
     );
 
     Future<Food> stored() async =>
@@ -194,6 +222,12 @@ void main() {
         expect([food.refused, food.per100g.calories], [refused, 0]);
       });
     }
+
+    test('keeps whether the server says the own food is deleted', () async {
+      await database.storeFood(maamoul(revision: 3, deleted: true));
+
+      expect((await stored()).deleted, isTrue);
+    });
 
     test('replaces a confirmed own food', () async {
       await database.storeFood(maamoul(revision: 1));

@@ -1136,6 +1136,21 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _deletedMeta = const VerificationMeta(
+    'deleted',
+  );
+  @override
+  late final GeneratedColumn<bool> deleted = GeneratedColumn<bool>(
+    'deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1152,6 +1167,7 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
     revision,
     sentRevision,
     refused,
+    deleted,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1265,6 +1281,12 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
         refused.isAcceptableOrUnknown(data['refused']!, _refusedMeta),
       );
     }
+    if (data.containsKey('deleted')) {
+      context.handle(
+        _deletedMeta,
+        deleted.isAcceptableOrUnknown(data['deleted']!, _deletedMeta),
+      );
+    }
     return context;
   }
 
@@ -1332,6 +1354,10 @@ class $FoodTableTable extends FoodTable with TableInfo<$FoodTableTable, Food> {
         DriftSqlType.bool,
         data['${effectivePrefix}refused'],
       )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}deleted'],
+      )!,
     );
   }
 
@@ -1359,6 +1385,7 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
   final Value<int> revision;
   final Value<int> sentRevision;
   final Value<bool> refused;
+  final Value<bool> deleted;
   final Value<int> rowid;
   const FoodTableCompanion({
     this.id = const Value.absent(),
@@ -1375,6 +1402,7 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     this.revision = const Value.absent(),
     this.sentRevision = const Value.absent(),
     this.refused = const Value.absent(),
+    this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   FoodTableCompanion.insert({
@@ -1392,6 +1420,7 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     this.revision = const Value.absent(),
     this.sentRevision = const Value.absent(),
     this.refused = const Value.absent(),
+    this.deleted = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        caloriesPer100g = Value(caloriesPer100g),
@@ -1413,6 +1442,7 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     Expression<int>? revision,
     Expression<int>? sentRevision,
     Expression<bool>? refused,
+    Expression<bool>? deleted,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1430,6 +1460,7 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
       if (revision != null) 'revision': revision,
       if (sentRevision != null) 'sent_revision': sentRevision,
       if (refused != null) 'refused': refused,
+      if (deleted != null) 'deleted': deleted,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1449,6 +1480,7 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     Value<int>? revision,
     Value<int>? sentRevision,
     Value<bool>? refused,
+    Value<bool>? deleted,
     Value<int>? rowid,
   }) {
     return FoodTableCompanion(
@@ -1466,6 +1498,7 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
       revision: revision ?? this.revision,
       sentRevision: sentRevision ?? this.sentRevision,
       refused: refused ?? this.refused,
+      deleted: deleted ?? this.deleted,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1517,6 +1550,9 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
     if (refused.present) {
       map['refused'] = Variable<bool>(refused.value);
     }
+    if (deleted.present) {
+      map['deleted'] = Variable<bool>(deleted.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1540,6 +1576,7 @@ class FoodTableCompanion extends UpdateCompanion<Food> {
           ..write('revision: $revision, ')
           ..write('sentRevision: $sentRevision, ')
           ..write('refused: $refused, ')
+          ..write('deleted: $deleted, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3271,6 +3308,7 @@ typedef $$FoodTableTableCreateCompanionBuilder = FoodTableCompanion Function({
   Value<int> revision,
   Value<int> sentRevision,
   Value<bool> refused,
+  Value<bool> deleted,
   Value<int> rowid,
 });
 typedef $$FoodTableTableUpdateCompanionBuilder = FoodTableCompanion Function({
@@ -3288,6 +3326,7 @@ typedef $$FoodTableTableUpdateCompanionBuilder = FoodTableCompanion Function({
   Value<int> revision,
   Value<int> sentRevision,
   Value<bool> refused,
+  Value<bool> deleted,
   Value<int> rowid,
 });
 
@@ -3370,6 +3409,11 @@ class $$FoodTableTableFilterComposer
     column: $table.refused,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$FoodTableTableOrderingComposer
@@ -3450,6 +3494,11 @@ class $$FoodTableTableOrderingComposer
     column: $table.refused,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get deleted => $composableBuilder(
+    column: $table.deleted,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$FoodTableTableAnnotationComposer
@@ -3512,6 +3561,9 @@ class $$FoodTableTableAnnotationComposer
 
   GeneratedColumn<bool> get refused =>
       $composableBuilder(column: $table.refused, builder: (column) => column);
+
+  GeneratedColumn<bool> get deleted =>
+      $composableBuilder(column: $table.deleted, builder: (column) => column);
 }
 
 class $$FoodTableTableTableManager
@@ -3556,6 +3608,7 @@ class $$FoodTableTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<int> sentRevision = const Value.absent(),
                 Value<bool> refused = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoodTableCompanion(
                 id: id,
@@ -3572,6 +3625,7 @@ class $$FoodTableTableTableManager
                 revision: revision,
                 sentRevision: sentRevision,
                 refused: refused,
+                deleted: deleted,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3590,6 +3644,7 @@ class $$FoodTableTableTableManager
                 Value<int> revision = const Value.absent(),
                 Value<int> sentRevision = const Value.absent(),
                 Value<bool> refused = const Value.absent(),
+                Value<bool> deleted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => FoodTableCompanion.insert(
                 id: id,
@@ -3606,6 +3661,7 @@ class $$FoodTableTableTableManager
                 revision: revision,
                 sentRevision: sentRevision,
                 refused: refused,
+                deleted: deleted,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

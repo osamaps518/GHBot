@@ -49,6 +49,7 @@ const riceJson = {
   'density': null,
   'barcode': null,
   'own': false,
+  'deleted': false,
   'revision': 0,
 };
 
@@ -65,6 +66,7 @@ const oilJson = {
   'density': null,
   'barcode': null,
   'own': false,
+  'deleted': false,
   'revision': 0,
 };
 
@@ -376,6 +378,7 @@ class FakeBackend {
       'units': <String, Object?>{},
       'density': null,
       'own': true,
+      'deleted': false,
     };
     _foodTicks[id] = ++_clock;
     return _json(ownFoods[id], stored == null ? 201 : 200);

@@ -56,6 +56,7 @@ const _milkJson = {
   'density': 1.031,
   'barcode': null,
   'own': false,
+  'deleted': false,
   'revision': 0,
 };
 
@@ -946,6 +947,7 @@ void main() {
       'density': null,
       'barcode': '6251003451205',
       'own': true,
+      'deleted': false,
     };
 
     /// Answers every own food call with [status] and [body].
