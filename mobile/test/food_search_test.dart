@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
@@ -407,11 +408,25 @@ void main() {
     final (database, _, foodsApi) = await _pumpSearch(tester, backend);
     final yogurt = await _addYogurt(database);
     await foodsApi.send(database, yogurt);
-    // #66 will change own foods; until then the test writes the change.
-    await database.customStatement(
-      "UPDATE foods SET name_en = 'Home yogurt, thick', revision = 2, "
-      'refused = 1',
+    final thick = await database.changeOwnFood(
+      yogurt,
+      nameAr: yogurt.nameAr,
+      nameEn: 'Home yogurt, thick',
+      per100g: yogurt.per100g,
+      barcode: null,
     );
+    backend.intercept = (request) => request.method == 'PUT'
+        ? http.Response(
+            jsonEncode({
+              'detail': [
+                {'type': 'value_error'},
+              ],
+            }),
+            422,
+          )
+        : null;
+    await foodsApi.send(database, thick);
+    backend.intercept = null;
 
     await _search(tester, 'yogurt');
 

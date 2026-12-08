@@ -951,6 +951,14 @@ void main() {
       'deleted': false,
     };
 
+    Future<Food> changeMaamoul(Food food) => database.changeOwnFood(
+      food,
+      nameAr: 'معمول بالجوز',
+      nameEn: null,
+      per100g: food.per100g,
+      barcode: food.barcode,
+    );
+
     /// Answers every own food call with [status] and [body].
     void answerOwnFoods(int status, Object? body) {
       backend.intercept = (request) => request.url.path.startsWith('/me/foods/')
@@ -1065,10 +1073,7 @@ void main() {
         final sending = FoodsApi(session).send(database, food);
         await pumpEventQueue();
 
-        // #66 will change own foods; until then the test writes the change.
-        await database.customStatement(
-          "UPDATE foods SET name_ar = 'معمول بالجوز', revision = 2",
-        );
+        await changeMaamoul(food);
         backend.holdSave!.complete();
         await sending;
 
@@ -1197,14 +1202,6 @@ void main() {
         if (!['/dev/token', '/me'].contains(request.url.path))
           '${request.method} ${request.url.path}',
     ];
-
-    Future<Food> changeMaamoul(Food food) => database.changeOwnFood(
-      food,
-      nameAr: 'معمول بالجوز',
-      nameEn: null,
-      per100g: food.per100g,
-      barcode: food.barcode,
-    );
 
     /// Deletes [food] on the server from "another phone".
     Future<void> deleteElsewhere(Food food) =>
