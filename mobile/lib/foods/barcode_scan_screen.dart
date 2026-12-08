@@ -128,32 +128,35 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(title: Text(l10n.scanTitle)),
-      body: switch (_shown) {
-        _Camera() => _Scanning(
-          camera: widget.camera(onCode: _onCode, onProblem: _onProblem),
-          looking: _looking,
-          onSearchByName: _searchByName,
-        ),
-        _CodeUnknown(:final code, :final failed) => _Unavailable(
-          note: failed ? l10n.lookupFailedNote : null,
-          code: code,
-          title: failed ? l10n.lookupFailedTitle : l10n.barcodeNotFoundTitle,
-          body: failed ? l10n.lookupFailedBody : l10n.barcodeNotFoundBody,
-          footnote: failed ? l10n.lookupFailedHint : null,
-          onAdd: () => _addOwnFood(code),
-          onSearchByName: _searchByName,
-        ),
-        _NoCamera(:final problem) => _Unavailable(
-          title: problem == CameraProblem.permissionDenied
-              ? l10n.cameraDeniedTitle
-              : l10n.cameraFailedTitle,
-          body: problem == CameraProblem.permissionDenied
-              ? l10n.cameraDeniedBody
-              : l10n.cameraFailedBody,
-          onAdd: () => _addOwnFood(null),
-          onSearchByName: _searchByName,
-        ),
-      },
+      body: SafeArea(
+        top: false,
+        child: switch (_shown) {
+          _Camera() => _Scanning(
+            camera: widget.camera(onCode: _onCode, onProblem: _onProblem),
+            looking: _looking,
+            onSearchByName: _searchByName,
+          ),
+          _CodeUnknown(:final code, :final failed) => _Unavailable(
+            note: failed ? l10n.lookupFailedNote : null,
+            code: code,
+            title: failed ? l10n.lookupFailedTitle : l10n.barcodeNotFoundTitle,
+            body: failed ? l10n.lookupFailedBody : l10n.barcodeNotFoundBody,
+            footnote: failed ? l10n.lookupFailedHint : null,
+            onAdd: () => _addOwnFood(code),
+            onSearchByName: _searchByName,
+          ),
+          _NoCamera(:final problem) => _Unavailable(
+            title: problem == CameraProblem.permissionDenied
+                ? l10n.cameraDeniedTitle
+                : l10n.cameraFailedTitle,
+            body: problem == CameraProblem.permissionDenied
+                ? l10n.cameraDeniedBody
+                : l10n.cameraFailedBody,
+            onAdd: () => _addOwnFood(null),
+            onSearchByName: _searchByName,
+          ),
+        },
+      ),
     );
   }
 }
@@ -266,6 +269,7 @@ class _Scanning extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
           Expanded(
