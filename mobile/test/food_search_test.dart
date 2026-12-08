@@ -10,6 +10,7 @@ import 'package:ghbot/core/database.dart';
 import 'package:ghbot/core/theme.dart';
 import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
+import 'package:ghbot/foods/barcode_scan_screen.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/foods/food_search_screen.dart';
 import 'package:ghbot/foods/foods_api.dart';
@@ -70,6 +71,7 @@ Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
   FakeBackend backend, {
   AppDatabase? database,
   GlobalKey<NavigatorState>? pushedOn,
+  BarcodeCamera camera = scannerCamera,
 }) async {
   SharedPreferencesAsyncPlatform.instance =
       InMemorySharedPreferencesAsync.withData({'dev_subject': 'alice'});
@@ -84,6 +86,7 @@ Future<(AppDatabase, List<_Chosen>, FoodsApi)> _pumpSearch(
     title: 'Add to lunch',
     database: database!,
     foodsApi: foodsApi,
+    camera: camera,
     onChosen: (food, amount) => chosen.add((foodId: food.id, amount: amount)),
   );
   await tester.pumpWidget(
@@ -453,5 +456,118 @@ void main() {
         expect(typed(tester, 'nameEn'), 'Date maamoul');
       });
     }
+  });
+
+  group('scanning a barcode', () {
+    late ValueChanged<String> scan;
+
+    Widget camera({
+      required ValueChanged<String> onCode,
+      required ValueChanged<CameraProblem> onProblem,
+    }) {
+      scan = onCode;
+      return const SizedBox.expand();
+    }
+
+    Future<void> openScanner(WidgetTester tester) async {
+      await tester.tap(find.byTooltip(english.scanBarcode));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a code the phone knows chooses its food like a tapped '
+        'result: at its last unit, 1, with the food\'s weight', (tester) async {
+      final riceWithBarcode = {
+        ..._riceWithUnitsJson,
+        'barcode': '6251003451205',
+      };
+      final (database, chosen, _) = await _pumpSearch(
+        tester,
+        FakeBackend()..foods = [riceWithBarcode],
+        camera: camera,
+      );
+      await database.logEntry(
+        food: Food.fromJson(riceWithBarcode),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: EntryAmount.unit('cup', 200, 240000),
+        diaryDay: '2026-11-23',
+        loggedAt: DateTime.utc(2026, 11, 23, 12),
+      );
+      await tester.pumpAndSettle();
+
+      await openScanner(tester);
+      scan('6251003451205');
+      await tester.pumpAndSettle();
+
+      expect(chosen, [
+        (foodId: 'rice', amount: EntryAmount.unit('cup', 100, 245000)),
+      ]);
+      expect(find.byType(FoodSearchScreen), findsOneWidget);
+    });
+
+    testWidgets('a code nobody has: the saved own food is chosen at 100 g, and '
+        'the next scan finds it on the phone, offline too', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 2.75;
+      addTearDown(tester.view.reset);
+      final backend = FakeBackend();
+      final (database, chosen, _) = await _pumpSearch(
+        tester,
+        backend,
+        camera: camera,
+      );
+      await openScanner(tester);
+      scan('6251234567898');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(english.addOwnFood));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('nameEn')), 'Biscuits');
+      for (final key in ['calories', 'protein', 'carbs', 'fat']) {
+        await tester.enterText(find.byKey(ValueKey(key)), '10');
+      }
+      await tester.tap(find.text(english.save));
+      await tester.pumpAndSettle();
+
+      final saved = (await database.unsentOwnFoods()).single;
+      expect(saved.barcode, '6251234567898');
+      expect(chosen, [
+        (foodId: saved.id, amount: const EntryAmount.grams(1000)),
+      ]);
+
+      backend.offline = true;
+      await openScanner(tester);
+      scan('6251234567898');
+      await tester.pumpAndSettle();
+
+      expect(chosen.map((each) => each.foodId), [saved.id, saved.id]);
+    });
+
+    testWidgets('search by name comes back to the search with nothing chosen', (
+      tester,
+    ) async {
+      final (_, chosen, _) = await _pumpSearch(
+        tester,
+        FakeBackend(),
+        camera: camera,
+      );
+      await openScanner(tester);
+
+      await tester.tap(find.text(english.searchByName));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FoodSearchScreen), findsOneWidget);
+      expect(chosen, isEmpty);
+    });
+
+    testWidgets('the scan button stays beside the clear button', (
+      tester,
+    ) async {
+      await _pumpSearch(tester, FakeBackend());
+
+      await tester.enterText(find.byType(TextField), 'rice');
+      await tester.pump();
+
+      expect(find.byTooltip(english.scanBarcode), findsOneWidget);
+      expect(find.byTooltip(english.clearSearch), findsOneWidget);
+    });
   });
 }

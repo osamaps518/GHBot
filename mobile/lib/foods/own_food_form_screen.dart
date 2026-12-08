@@ -22,13 +22,21 @@ enum _Value {
 /// food on the phone, which works offline, and closes with it, unless Back
 /// closed the form while it saved.
 class OwnFoodFormScreen extends StatefulWidget {
-  const OwnFoodFormScreen({super.key, required this.database, this.name});
+  const OwnFoodFormScreen({
+    super.key,
+    required this.database,
+    this.name,
+    this.barcode,
+  });
 
   final AppDatabase database;
 
   /// A name to start with: the text searched for. It goes in the Arabic
   /// field when it has an Arabic letter, otherwise in the English one.
   final String? name;
+
+  /// A barcode to start with: the code scanned.
+  final String? barcode;
 
   @override
   State<OwnFoodFormScreen> createState() => _OwnFoodFormScreenState();
@@ -45,7 +53,7 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
   late final _nameEn = TextEditingController(
     text: _startsArabic ? null : widget.name,
   );
-  final _barcode = TextEditingController();
+  late final _barcode = TextEditingController(text: widget.barcode);
   final _values = {
     for (final value in _Value.values) value: TextEditingController(),
   };

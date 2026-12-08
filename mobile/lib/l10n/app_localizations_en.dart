@@ -393,6 +393,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addOwnFood => 'Add your food';
 
   @override
+  String get scanBarcode => 'Scan a barcode';
+
+  @override
+  String get scanTitle => 'Scan barcode';
+
+  @override
+  String get scanHint => 'Point the camera at the barcode on the package';
+
+  @override
+  String get scanAutomatic => 'It\'s read automatically.';
+
+  @override
+  String get searchByName => 'Search by name';
+
+  @override
+  String get scannedCode => 'Scanned code';
+
+  @override
+  String get barcodeNotFoundTitle => 'We couldn\'t find this code';
+
+  @override
+  String get barcodeNotFoundBody =>
+      'This product isn\'t among our foods yet. Add it as your own food with the values on the package, and the next scan will find it.';
+
+  @override
+  String get lookupFailedNote => 'Couldn\'t connect.';
+
+  @override
+  String get lookupFailedTitle => 'Couldn\'t check this code';
+
+  @override
+  String get lookupFailedBody =>
+      'This code isn\'t among the foods saved on your phone, and looking it up among the other foods needs internet. Add it as your own food now, or scan it again when you\'re back online.';
+
+  @override
+  String get lookupFailedHint =>
+      'Offline, search covers your own foods and the ones you\'ve logged before.';
+
+  @override
+  String get cameraDeniedTitle => 'We need the camera to scan';
+
+  @override
+  String get cameraDeniedBody =>
+      'To allow it, open your phone\'s settings, then Apps, GHBot, Permissions, Camera. You can also add the food yourself or search for it by name.';
+
+  @override
+  String get cameraFailedTitle => 'The camera couldn\'t start';
+
+  @override
+  String get cameraFailedBody =>
+      'Scanning needs a working camera. You can add the food yourself or search for it by name.';
+
+  @override
   String mealName(String meal) {
     String _temp0 = intl.Intl.selectLogic(meal, {
       'breakfast': 'Breakfast',
