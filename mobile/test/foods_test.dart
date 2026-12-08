@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghbot/auth/auth_session.dart';
 import 'package:ghbot/core/api_client.dart';
 import 'package:ghbot/core/database.dart';
+import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/foods/foods_api.dart';
@@ -227,6 +228,43 @@ void main() {
       await database.storeFood(maamoul(revision: 3, deleted: true));
 
       expect((await stored()).deleted, isTrue);
+    });
+
+    for (final refused in [false, true]) {
+      test("a deleted copy replaces an own food with a change the server "
+          "hasn't confirmed, ${refused ? '' : 'not '}refused: the delete "
+          'wins', () async {
+        await database.storeFood(
+          maamoul(revision: 2, sentRevision: 1, refused: refused),
+        );
+
+        await database.storeFood(maamoul(revision: 1, deleted: true));
+
+        final food = await stored();
+        expect([food.deleted, food.revision, food.refused], [true, 1, false]);
+      });
+    }
+
+    test('a live copy never replaces a deleted own food, so a stale copy '
+        'logged from an open screen cannot undo the delete', () async {
+      await database.storeFood(maamoul(revision: 1));
+      await database.deleteOwnFood('maamoul');
+      await database.customStatement('UPDATE foods SET sent_revision = 2');
+
+      await database.logEntry(
+        food: maamoul(revision: 1, calories: 4420),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: const EntryAmount.grams(500),
+        diaryDay: '2026-11-23',
+        loggedAt: DateTime.utc(2026, 11, 23, 10),
+      );
+
+      final food = await stored();
+      expect(
+        [food.deleted, food.revision, food.per100g.calories],
+        [true, 2, 0],
+      );
+      expect(await database.entriesToSend(), hasLength(1));
     });
 
     test('replaces a confirmed own food', () async {

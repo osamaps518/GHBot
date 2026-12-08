@@ -216,15 +216,22 @@ class AppDatabase extends _$AppDatabase {
 
   /// Adds [food] to the phone's foods, or updates the copy stored before,
   /// unless that copy is an own food with a change the server hasn't
-  /// confirmed, refused or not: the trainee's change waits to be sent
-  /// (decision 31).
+  /// confirmed, refused or not: the trainee's change waits to be sent. Two
+  /// exceptions make a delete final (decision 31): a copy that is deleted
+  /// always replaces the stored one, so the server's delete wins over a
+  /// waiting or refused change; and a copy that isn't deleted never
+  /// replaces a deleted one, so a stale copy, such as the one an open screen
+  /// logs an entry with, can't undo a delete.
   Future<void> storeFood(Food food) {
     final row = foodRow(food);
     return into(foodTable).insert(
       row,
-      onConflict: DoUpdate(
-        (_) => row,
-        where: (old) => old.revision.isSmallerOrEqual(old.sentRevision),
+      onConflict: DoUpdate.withExcluded(
+        (_, _) => row,
+        where: (old, excluded) =>
+            excluded.deleted |
+            (old.revision.isSmallerOrEqual(old.sentRevision) &
+                old.deleted.not()),
       ),
     );
   }
