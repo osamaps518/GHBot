@@ -333,14 +333,32 @@ class AppDatabase extends _$AppDatabase {
       food.id,
   };
 
-  /// The own foods with a change the server hasn't confirmed and will be
-  /// sent, in the order they were made.
+  /// The own foods with a new food or change the server hasn't confirmed
+  /// and will be sent, in the order they were made. A deleted food isn't
+  /// one: its delete is in [unsentOwnFoodDeletes] (decision 31).
   Future<List<Food>> unsentOwnFoods() =>
       (select(foodTable)
             ..where(
               (food) =>
                   food.revision.isBiggerThan(food.sentRevision) &
-                  food.refused.not(),
+                  food.refused.not() &
+                  food.deleted.not(),
+            )
+            ..orderBy([(food) => OrderingTerm.asc(food.id)]))
+          .get();
+
+  /// The deleted own foods whose delete the server hasn't confirmed, in the
+  /// order they were made: those the server has, or has refused. One that
+  /// never reached the server and isn't refused waits for [unsentOwnFoods]
+  /// to make it first, or a delete would answer 404 and leave its entries
+  /// refused (decision 31).
+  Future<List<Food>> unsentOwnFoodDeletes() =>
+      (select(foodTable)
+            ..where(
+              (food) =>
+                  food.deleted &
+                  food.revision.isBiggerThan(food.sentRevision) &
+                  (food.sentRevision.isBiggerThanValue(0) | food.refused),
             )
             ..orderBy([(food) => OrderingTerm.asc(food.id)]))
           .get();
@@ -511,14 +529,17 @@ class AppDatabase extends _$AppDatabase {
   /// The [unsentEntries] that can be sent now: not those of an own food
   /// with a change the server hasn't confirmed, refused or not, since the
   /// server would refuse an entry of a food it doesn't have. They wait for
-  /// a later run. A deleted entry goes all the same: a delete doesn't need
-  /// its food.
+  /// a later run. A food the server has, even with an unsent delete, doesn't
+  /// make them wait: the server accepts entries of the trainee's deleted
+  /// foods (decision 31). A deleted entry goes all the same: a delete
+  /// doesn't need its food.
   Future<List<FoodLogEntry>> entriesToSend() {
     final foodWaits = existsQuery(
       select(foodTable)..where(
         (food) =>
             food.id.equalsExp(foodLogEntryTable.foodId) &
-            food.revision.isBiggerThan(food.sentRevision),
+            food.revision.isBiggerThan(food.sentRevision) &
+            (food.deleted.not() | food.sentRevision.equals(0)),
       ),
     );
     return (select(foodLogEntryTable)

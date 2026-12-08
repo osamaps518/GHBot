@@ -53,6 +53,27 @@ class FoodsApi {
     }
     await (database.update(table)..where(unchanged)).write(foodRow(kept));
   }
+
+  /// Sends the delete of the own food [food] and, once the server has it,
+  /// marks it sent at the revision the delete had. A 404 (the server never
+  /// had the food: it was refused) or a 409 counts as the server having it;
+  /// the food then stays deleted on the phone (decision 31). Throws an
+  /// `ApiFailure` for any other failure, to be tried again. A newer change
+  /// than the one sent isn't marked sent.
+  Future<void> sendDelete(AppDatabase database, Food food) async {
+    try {
+      await _session.deleteWithoutAnswer('/me/foods/${food.id}');
+    } on ApiFailure catch (failure) {
+      if (failure is! ServerFailure ||
+          (failure.statusCode != 404 && failure.statusCode != 409)) {
+        rethrow;
+      }
+    }
+    await (database.update(database.foodTable)..where(
+          (row) => row.id.equals(food.id) & row.revision.equals(food.revision),
+        ))
+        .write(FoodTableCompanion(sentRevision: Value(food.revision)));
+  }
 }
 
 /// [food] as the server reads it: values as plain numbers with 1 decimal
