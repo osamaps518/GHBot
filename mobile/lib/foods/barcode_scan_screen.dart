@@ -75,8 +75,9 @@ class BarcodeScanScreen extends StatefulWidget {
 class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
   _Shown _shown = const _Camera();
 
-  /// Set while a code is looked up, so the codes read meanwhile are
-  /// ignored.
+  /// Set while a code is looked up, so the codes read and the camera
+  /// problems met meanwhile are ignored and the lookup decides what is
+  /// shown next.
   var _looking = false;
 
   Future<void> _onCode(String code) async {
@@ -91,21 +92,18 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
     switch (result) {
       case BarcodeFound(:final food):
         if (ModalRoute.of(context)!.isCurrent) Navigator.pop(context, food);
-      case BarcodeNotFound():
+      case BarcodeNotFound() || BarcodeLookupFailed():
         setState(() {
           _looking = false;
-          _shown = _CodeUnknown(code, failed: false);
-        });
-      case BarcodeLookupFailed():
-        setState(() {
-          _looking = false;
-          _shown = _CodeUnknown(code, failed: true);
+          _shown = _CodeUnknown(code, failed: result is BarcodeLookupFailed);
         });
     }
   }
 
-  void _onProblem(CameraProblem problem) =>
-      setState(() => _shown = _NoCamera(problem));
+  void _onProblem(CameraProblem problem) {
+    if (_looking) return;
+    setState(() => _shown = _NoCamera(problem));
+  }
 
   /// Opens the form, starting with [barcode], and closes with the food it
   /// saved. Back from the form stays here.

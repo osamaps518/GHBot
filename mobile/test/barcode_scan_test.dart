@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -35,16 +37,22 @@ class _Scanner {
   late ValueChanged<String> _onCode;
   late ValueChanged<CameraProblem> _onProblem;
 
-  /// Reads [code] as the camera would.
-  Future<void> scan(String code) async {
+  /// Reads [code] as the camera would, and doesn't wait for the lookup.
+  Future<void> read(String code) async {
     _onCode(code);
+    await tester.pump();
+  }
+
+  /// Reads [code] as the camera would, and waits for the lookup.
+  Future<void> scan(String code) async {
+    await read(code);
     await tester.pumpAndSettle();
   }
 
   /// Fails to start as the camera would.
   Future<void> fail(CameraProblem problem) async {
     _onProblem(problem);
-    await tester.pumpAndSettle();
+    await tester.pump();
   }
 
   Widget _camera({
@@ -200,6 +208,24 @@ void main() {
 
     expect(scanner.popped?.barcode, '6251234567898');
     expect((await database.unsentOwnFoods()).single.barcode, '6251234567898');
+  });
+
+  testWidgets('a camera that fails during a lookup lets the lookup finish', (
+    tester,
+  ) async {
+    final scanner = await openScanner(tester);
+    backend.holdBarcode = Completer();
+    await scanner.read('6251003451205');
+
+    await scanner.fail(CameraProblem.other);
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text(english.addOwnFood), findsNothing);
+
+    backend.holdBarcode!.complete();
+    await tester.pumpAndSettle();
+
+    expect(scanner.popped?.id, 'rice');
   });
 
   testWidgets('back from the form stays on the not found screen', (

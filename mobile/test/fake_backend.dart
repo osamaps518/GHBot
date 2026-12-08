@@ -112,6 +112,9 @@ class FakeBackend {
   /// While set, a pull waits for it before answering what it read.
   Completer<void>? holdPull;
 
+  /// While set, a barcode lookup waits for it before answering.
+  Completer<void>? holdBarcode;
+
   /// Holds the answer to a search for a query until its completer completes.
   final holdSearches = <String, Completer<void>>{};
 
@@ -185,6 +188,9 @@ class FakeBackend {
   Future<http.Response> _handle(http.Request request) async {
     requests.add(request);
     if (request.method case 'PUT' || 'DELETE') await holdSave?.future;
+    if (request.url.path.startsWith('/foods/barcode/')) {
+      await holdBarcode?.future;
+    }
     if (offline) throw http.ClientException('Connection refused');
     final intercepted = intercept?.call(request);
     if (intercepted != null) return intercepted;
