@@ -77,6 +77,8 @@
   "searchOffline": "Couldn't connect, so only foods you've logged before and your own foods show here. Finding other foods needs a connection.",
   "ownFoodBadge": "Yours",
   "newFood": "New food",
+  "editFood": "Change food",
+  "changeKeepsEntries": "What you logged before with this food keeps its old values.",
   "nameInArabic": "Name in Arabic",
   "nameInEnglish": "Name in English",
   "namesHint": "Enter at least one name, in Arabic or English.",

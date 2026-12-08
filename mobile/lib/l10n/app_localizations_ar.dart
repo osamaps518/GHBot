@@ -344,6 +344,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get newFood => 'طعام جديد';
 
   @override
+  String get editFood => 'تعديل الطعام';
+
+  @override
+  String get changeKeepsEntries =>
+      'ما سجّلته من قبل بهذا الطعام يبقى بقيمه القديمة.';
+
+  @override
   String get nameInArabic => 'الاسم بالعربية';
 
   @override

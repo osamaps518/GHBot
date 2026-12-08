@@ -298,6 +298,14 @@
   "@newFood": {
     "description": "Title of the form for adding an own food."
   },
+  "editFood": "تعديل الطعام",
+  "@editFood": {
+    "description": "Title of the form for changing an own food."
+  },
+  "changeKeepsEntries": "ما سجّلته من قبل بهذا الطعام يبقى بقيمه القديمة.",
+  "@changeKeepsEntries": {
+    "description": "Note on the change form: entries logged before keep the values they were logged with."
+  },
   "nameInArabic": "الاسم بالعربية",
   "nameInEnglish": "الاسم بالإنجليزية",
   "namesHint": "اكتب اسمًا واحدًا على الأقل، بالعربية أو بالإنجليزية.",
