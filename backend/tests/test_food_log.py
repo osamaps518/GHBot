@@ -315,6 +315,31 @@ def test_pull_never_returns_other_trainees_own_foods(client, auth_headers, engin
             )
 
 
+def test_only_the_owner_can_sync_entries_for_a_deleted_food(client, auth_headers):
+    owner, other = auth_headers(), auth_headers()
+    food_id = create_own_food(client, owner)["id"]
+    assert client.delete(f"/me/foods/{food_id}", headers=owner).status_code == 204
+
+    accepted = client.put(
+        f"/me/food-log/entries/{uuid7()}", headers=owner, json=entry(food_id)
+    )
+    refused = client.put(
+        f"/me/food-log/entries/{uuid7()}", headers=other, json=entry(food_id)
+    )
+
+    assert accepted.status_code == 201
+    assert accepted.json()["food_id"] == food_id
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == [
+        {
+            "type": "food_not_visible",
+            "loc": ["body", "food_id"],
+            "msg": "Food is not visible",
+            "input": food_id,
+        }
+    ]
+
+
 def test_put_creates_entry_and_repeat_returns_same_row(client, auth_headers, food):
     headers = auth_headers()
     item_id = str(uuid7())
