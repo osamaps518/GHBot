@@ -429,6 +429,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Offline, search covers your own foods and the ones you\'ve logged before.';
 
   @override
+  String get cameraDeniedTitle => 'We need the camera to scan';
+
+  @override
+  String get cameraDeniedBody =>
+      'To allow it, open your phone\'s settings, then Apps, GHBot, Permissions, Camera. You can also add the food yourself or search for it by name.';
+
+  @override
+  String get cameraFailedTitle => 'The camera couldn\'t start';
+
+  @override
+  String get cameraFailedBody =>
+      'Scanning needs a working camera. You can add the food yourself or search for it by name.';
+
+  @override
   String mealName(String meal) {
     String _temp0 = intl.Intl.selectLogic(meal, {
       'breakfast': 'Breakfast',

@@ -716,6 +716,30 @@ abstract class AppLocalizations {
   /// **'دون اتصال، يشمل البحث أطعمتك الخاصة وما سجّلته من قبل.'**
   String get lookupFailedHint;
 
+  /// No description provided for @cameraDeniedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'نحتاج إلى الكاميرا للمسح'**
+  String get cameraDeniedTitle;
+
+  /// No description provided for @cameraDeniedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'للسماح بها، افتح إعدادات الهاتف، ثم التطبيقات، ثم GHBot، ثم الأذونات، ثم الكاميرا. ويمكنك أيضًا إضافة الطعام بنفسك أو البحث عنه بالاسم.'**
+  String get cameraDeniedBody;
+
+  /// No description provided for @cameraFailedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تشغيل الكاميرا'**
+  String get cameraFailedTitle;
+
+  /// No description provided for @cameraFailedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'يحتاج المسح إلى كاميرا تعمل. يمكنك إضافة الطعام بنفسك أو البحث عنه بالاسم.'**
+  String get cameraFailedBody;
+
   /// No description provided for @mealName.
   ///
   /// In ar, this message translates to:

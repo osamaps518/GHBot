@@ -45,6 +45,7 @@ class _Scanner {
   var closed = false;
 
   late ValueChanged<String> _onCode;
+  late ValueChanged<CameraProblem> _onProblem;
 
   /// Reads [code] as the camera would.
   Future<void> scan(String code) async {
@@ -52,8 +53,18 @@ class _Scanner {
     await tester.pumpAndSettle();
   }
 
-  Widget _camera({required ValueChanged<String> onCode}) {
+  /// Fails to start as the camera would.
+  Future<void> fail(CameraProblem problem) async {
+    _onProblem(problem);
+    await tester.pumpAndSettle();
+  }
+
+  Widget _camera({
+    required ValueChanged<String> onCode,
+    required ValueChanged<CameraProblem> onProblem,
+  }) {
     _onCode = onCode;
+    _onProblem = onProblem;
     return const SizedBox.expand();
   }
 
@@ -208,6 +219,34 @@ void main() {
     expect(find.text(english.barcodeNotFoundTitle), findsOneWidget);
     expect(scanner.closed, isFalse);
   });
+
+  for (final (problem, title, body) in [
+    (
+      CameraProblem.permissionDenied,
+      english.cameraDeniedTitle,
+      english.cameraDeniedBody,
+    ),
+    (CameraProblem.other, english.cameraFailedTitle, english.cameraFailedBody),
+  ]) {
+    testWidgets('a camera that $problem says why, with both ways on and no '
+        'code', (tester) async {
+      final scanner = await openScanner(tester);
+
+      await scanner.fail(problem);
+
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(body), findsOneWidget);
+      expect(find.text(english.scannedCode), findsNothing);
+      expect(find.text(english.searchByName), findsOneWidget);
+
+      await tester.tap(find.text(english.addOwnFood));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('barcode')),
+      );
+      expect(field.controller!.text, isEmpty);
+    });
+  }
 
   testWidgets('search by name closes the scanner with nothing', (tester) async {
     final scanner = await openScanner(tester);

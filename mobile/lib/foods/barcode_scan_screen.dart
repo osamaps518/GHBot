@@ -8,10 +8,16 @@ import 'food.dart';
 import 'foods_api.dart';
 import 'own_food_form_screen.dart';
 
+/// Why the camera couldn't start.
+enum CameraProblem { permissionDenied, other }
+
 /// The camera that reads barcodes: a widget that calls [onCode] with each
-/// code it reads. The real one is a parameter of [BarcodeScanScreen] so a
-/// test can stand in for it.
-typedef BarcodeCamera = Widget Function({required ValueChanged<String> onCode});
+/// code it reads, and [onProblem] when it can't start. The real one is a
+/// parameter of [BarcodeScanScreen] so a test can stand in for it.
+typedef BarcodeCamera = Widget Function({
+  required ValueChanged<String> onCode,
+  required ValueChanged<CameraProblem> onProblem,
+});
 
 /// What the screen shows besides its title.
 sealed class _Shown {
@@ -31,12 +37,21 @@ final class _CodeUnknown extends _Shown {
   final bool failed;
 }
 
+/// The camera couldn't start, so there is nothing to scan.
+final class _NoCamera extends _Shown {
+  const _NoCamera(this.problem);
+
+  final CameraProblem problem;
+}
+
 /// Reads a product's barcode with the camera and looks it up (decision 40).
 /// A code that isn't 8 to 14 digits is ignored. It closes with the food
 /// found. A code no food has, or that couldn't be looked up without a
 /// connection, shows the code with "Add your food", which opens the form
 /// with the code filled in and closes with the food saved, and "Search by
-/// name", which closes with nothing, like Back.
+/// name", which closes with nothing, like Back. A camera that can't start
+/// says why, with the same two buttons, the form starting without a
+/// barcode.
 class BarcodeScanScreen extends StatefulWidget {
   const BarcodeScanScreen({
     super.key,
@@ -85,6 +100,9 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
     }
   }
 
+  void _onProblem(CameraProblem problem) =>
+      setState(() => _shown = _NoCamera(problem));
+
   /// Opens the form, starting with [barcode], and closes with the food it
   /// saved. Back from the form stays here.
   Future<void> _addOwnFood(String? barcode) async {
@@ -109,7 +127,7 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
       appBar: AppBar(title: Text(l10n.scanTitle)),
       body: switch (_shown) {
         _Camera() => _Scanning(
-          camera: widget.camera(onCode: _onCode),
+          camera: widget.camera(onCode: _onCode, onProblem: _onProblem),
           looking: _looking,
           onSearchByName: _searchByName,
         ),
@@ -120,6 +138,16 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
           body: failed ? l10n.lookupFailedBody : l10n.barcodeNotFoundBody,
           footnote: failed ? l10n.lookupFailedHint : null,
           onAdd: () => _addOwnFood(code),
+          onSearchByName: _searchByName,
+        ),
+        _NoCamera(:final problem) => _Unavailable(
+          title: problem == CameraProblem.permissionDenied
+              ? l10n.cameraDeniedTitle
+              : l10n.cameraFailedTitle,
+          body: problem == CameraProblem.permissionDenied
+              ? l10n.cameraDeniedBody
+              : l10n.cameraFailedBody,
+          onAdd: () => _addOwnFood(null),
           onSearchByName: _searchByName,
         ),
       },

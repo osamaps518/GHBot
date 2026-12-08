@@ -432,6 +432,20 @@ class AppLocalizationsAr extends AppLocalizations {
       'دون اتصال، يشمل البحث أطعمتك الخاصة وما سجّلته من قبل.';
 
   @override
+  String get cameraDeniedTitle => 'نحتاج إلى الكاميرا للمسح';
+
+  @override
+  String get cameraDeniedBody =>
+      'للسماح بها، افتح إعدادات الهاتف، ثم التطبيقات، ثم GHBot، ثم الأذونات، ثم الكاميرا. ويمكنك أيضًا إضافة الطعام بنفسك أو البحث عنه بالاسم.';
+
+  @override
+  String get cameraFailedTitle => 'تعذّر تشغيل الكاميرا';
+
+  @override
+  String get cameraFailedBody =>
+      'يحتاج المسح إلى كاميرا تعمل. يمكنك إضافة الطعام بنفسك أو البحث عنه بالاسم.';
+
+  @override
   String mealName(String meal) {
     String _temp0 = intl.Intl.selectLogic(meal, {
       'breakfast': 'الفطور',
