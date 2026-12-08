@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/drift.dart' show DatabaseConnection, OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -385,6 +385,89 @@ void main() {
       );
     });
   }
+
+  group('an own food', () {
+    Future<Food> addDates(AppDatabase database) => database.addOwnFood(
+      nameAr: null,
+      nameEn: 'Date maamoul',
+      per100g: const Nutrients(
+        calories: 4420,
+        protein: 56,
+        carbs: 640,
+        fat: 182,
+      ),
+      barcode: null,
+    );
+
+    testWidgets('has an edit icon; a catalog food does not', (tester) async {
+      final database = _memoryDatabase();
+      await _pumpAmount(tester, database);
+      expect(find.byTooltip(english.changeFoodTooltip), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await _pumpAmount(tester, database, food: await addDates(database));
+      expect(find.byTooltip(english.changeFoodTooltip), findsOne);
+    });
+
+    testWidgets('changed, it logs the new values and the entries logged '
+        'before keep the old ones', (tester) async {
+      final database = _memoryDatabase();
+      final dates = await addDates(database);
+      await database.logEntry(
+        food: dates,
+        meal: const DiaryMeal(Meal.lunch),
+        amount: const EntryAmount.grams(1000),
+        diaryDay: '2026-11-22',
+        loggedAt: DateTime.utc(2026, 11, 22, 12),
+      );
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('calories')), '450');
+      await tester.tap(find.text(english.save));
+      await tester.pumpAndSettle();
+
+      expect(find.text(english.caloriesPer100g('450')), findsOne);
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pumpAndSettle();
+
+      expect(closedWith, [true]);
+      final entries = await (database.select(
+        database.foodLogEntryTable,
+      )..orderBy([(entry) => OrderingTerm.asc(entry.diaryDay)])).get();
+      expect(
+        [for (final entry in entries) entry.per100g.calories],
+        [4420, 4500],
+      );
+    });
+
+    testWidgets('deleted, the screen closes and logs nothing', (tester) async {
+      final database = _memoryDatabase();
+      final closedWith = await _pumpAmount(
+        tester,
+        database,
+        food: await addDates(database),
+      );
+
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(english.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(english.delete),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(closedWith, [null]);
+      expect(find.byType(AmountScreen), findsNothing);
+      expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
+    });
+  });
 
   testWidgets('adds the entry to the chosen meal on the diary day it was '
       'opened for, and closes', (tester) async {
