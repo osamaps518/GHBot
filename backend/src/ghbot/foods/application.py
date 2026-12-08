@@ -40,10 +40,10 @@ async def put_own_food(
     """Create the caller's own food or replace it at a higher revision.
 
     The food is stored with `source` "trainee", and its `updated_at` is the
-    time of the write, so a later pull picks it up (decision 31). At a lower
-    or equal revision nothing changes. Return the stored food and whether this
-    call created it. An ID that is a catalog food or another trainee's raises
-    FoodOfAnotherUser.
+    time of the write, so a later pull picks it up. A deleted food stays
+    unchanged at any revision (decision 31). A lower or equal revision leaves
+    the food unchanged too. Return the stored food and whether this call created
+    it. An ID that is a catalog food or another trainee's raises FoodOfAnotherUser.
     """
     statement = insert(Food).values(
         id=food_id,
@@ -62,6 +62,7 @@ async def put_own_food(
                     set_=changes,
                     where=and_(
                         Food.owner_id == user_id,
+                        Food.deleted.is_(False),
                         Food.revision < statement.excluded.revision,
                     ),
                 ).returning(
@@ -192,10 +193,10 @@ def _barcode_twins(code: str) -> list[str]:
 async def find_by_barcode(
     session: AsyncSession, user_id: UUID, code: str
 ) -> dict[str, object] | None:
-    """Return a visible barcode match, preferring own foods and then the largest ID."""
+    """Match active visible foods by barcode, preferring own foods, then the largest ID."""
     statement = (
         _sent_foods(user_id)
-        .where(Food.barcode.in_(_barcode_twins(code)))
+        .where(Food.deleted.is_(False), Food.barcode.in_(_barcode_twins(code)))
         .order_by(desc(Food.owner_id.is_not(None)), desc(Food.id))
         .limit(1)
     )
@@ -206,7 +207,7 @@ async def find_by_barcode(
 async def search_foods(
     session: AsyncSession, user_id: UUID, query: str
 ) -> list[dict[str, object]]:
-    """Search visible foods using the same SQL cleaning as stored names.
+    """Search active visible foods using the same SQL cleaning as stored names.
 
     Return at most 20 foods whose names contain the cleaned query or are
     similar enough to it: the trainee's own foods first, then names that start
@@ -226,7 +227,10 @@ async def search_foods(
     score = func.word_similarity(cleaned, Food.search)
     statement = (
         _sent_foods(user_id)
-        .where(or_(contains, literal(cleaned).op("<%")(Food.search)))
+        .where(
+            Food.deleted.is_(False),
+            or_(contains, literal(cleaned).op("<%")(Food.search)),
+        )
         .order_by(desc(Food.owner_id.is_not(None)), desc(starts), desc(score), Food.id)
         .limit(20)
     )

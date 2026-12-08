@@ -15,13 +15,13 @@ For other modules:
 
 For wiring the app (main.py):
     router:
-        GET /foods?q=: up to 20 catalog and own foods whose Arabic or English
-            name matches q, own foods first.
-        GET /foods/barcode/{code}: one catalog or own food matching the code
-            or its 12/13-digit twin, newest own food first, or 404 if none matches.
-        PUT /me/foods/{id}: save the caller's own food if its revision is
-            newer, else return the stored one; 409 if the id is a catalog food
-            or another trainee's.
+        GET /foods?q=: up to 20 active catalog and own foods whose Arabic or
+            English name matches q, own foods first.
+        GET /foods/barcode/{code}: one active catalog or own food matching the
+            code or its 12/13-digit twin, newest own food first, or 404 if none matches.
+        PUT /me/foods/{id}: save the caller's own food if its revision is newer
+            and it is active, else return the stored one; 409 if the id is a
+            catalog food or another trainee's.
         DELETE /me/foods/{id}: mark an own food deleted; 204 for repeat deletes,
             404 for an unknown id, 409 for a catalog or another trainee's id.
 """
