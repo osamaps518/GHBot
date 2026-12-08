@@ -154,6 +154,7 @@ class Food {
     this.revision = 0,
     this.sentRevision = 0,
     this.refused = false,
+    this.deleted = false,
   });
 
   /// Reads a food the server sent: from search, a pull or the answer to a
@@ -189,6 +190,7 @@ class Food {
       barcode: json['barcode'] as String?,
       revision: revision,
       sentRevision: revision,
+      deleted: json['deleted'] as bool,
     );
   }
 
@@ -208,6 +210,7 @@ class Food {
     required this.revision,
     required this.sentRevision,
     required this.refused,
+    required this.deleted,
   }) : per100g = Nutrients(
          calories: caloriesPer100g,
          protein: proteinPer100g,
@@ -252,6 +255,10 @@ class Food {
   /// The server refused this own food; it waits for the trainee to change
   /// it.
   final bool refused;
+
+  /// The own food is deleted: it is hidden from search, scans and recent
+  /// foods, and its old entries keep it (decision 31). Never cleared.
+  final bool deleted;
 
   /// The name in the app's language ([languageCode]), or the other one when
   /// the food has no name in it.

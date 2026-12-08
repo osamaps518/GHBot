@@ -129,6 +129,7 @@ const _yogurtJson = {
   'density': null,
   'barcode': null,
   'own': false,
+  'deleted': false,
   'revision': 0,
 };
 

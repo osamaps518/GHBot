@@ -14,6 +14,7 @@ import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
+import 'generated/schema_v8.dart' as v8;
 
 const _profileV1 = v1.ProfileData(
   birthYear: 1996,
@@ -424,6 +425,81 @@ void main() {
     );
   });
 
+  test('upgrading from 7 to 8 keeps every food and entry, none deleted, '
+      'and the pull marker', () async {
+    const rice = v7.FoodsData(
+      id: 'rice',
+      nameAr: 'أرز أبيض مطبوخ',
+      nameEn: 'Cooked white rice',
+      caloriesPer100g: 1300,
+      proteinPer100g: 27,
+      carbsPer100g: 282,
+      fatPer100g: 3,
+      units: '{}',
+      own: 0,
+      revision: 0,
+      sentRevision: 0,
+      refused: 0,
+    );
+    final maamoul = rice.copyWith(
+      id: 'maamoul',
+      nameAr: const Value('معمول بالتمر'),
+      own: 1,
+      barcode: const Value('6251003451205'),
+      revision: 2,
+      sentRevision: 1,
+    );
+    const entry = v7.FoodLogEntriesData(
+      id: 'entry',
+      foodId: 'maamoul',
+      meal: 'lunch',
+      diaryDay: '2026-11-23',
+      grams: 500,
+      caloriesPer100g: 4420,
+      proteinPer100g: 56,
+      carbsPer100g: 640,
+      fatPer100g: 182,
+      calories: 2210,
+      protein: 28,
+      carbs: 320,
+      fat: 91,
+      loggedAt: 1795435200,
+      revision: 1,
+      sentRevision: 1,
+      deleted: 0,
+      refused: 0,
+    );
+    await verifier.testWithDataIntegrity(
+      oldVersion: 7,
+      newVersion: 8,
+      createOld: v7.DatabaseAtV7.new,
+      createNew: v8.DatabaseAtV8.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insertAll(oldDb.foods, [rice, maamoul]);
+        batch.insert(oldDb.foodLogEntries, entry);
+        batch.insert(oldDb.pullMarker, const v7.PullMarkerData(marker: 'm1'));
+      },
+      validateItems: (newDb) async {
+        expect(
+          [
+            for (final food in await newDb.select(newDb.foods).get())
+              food.toJson(),
+          ],
+          [
+            for (final food in [rice, maamoul])
+              {...food.toJson(), 'deleted': 0},
+          ],
+        );
+        expect(
+          (await newDb.select(newDb.foodLogEntries).getSingle()).toJson(),
+          entry.toJson(),
+        );
+        expect((await newDb.select(newDb.pullMarker).getSingle()).marker, 'm1');
+      },
+    );
+  });
+
   test('a file caught just before its upgrade writes the schema version '
       'upgrades at the next launch', () async {
     final directory = await Directory.systemTemp.createTemp('ghbot_migration');
@@ -437,7 +513,7 @@ void main() {
 
     final killed = _CopyBeforeVersion(
       NativeDatabase(file),
-      7,
+      8,
       () => [
         for (final suffix in ['', '-journal'])
           if (File('${file.path}$suffix').existsSync())

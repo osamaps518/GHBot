@@ -46,6 +46,7 @@ FoodTableCompanion foodRow(Food food) => FoodTableCompanion.insert(
   revision: Value(food.revision),
   sentRevision: Value(food.sentRevision),
   refused: Value(food.refused),
+  deleted: Value(food.deleted),
 );
 
 /// One user's data on the phone, in its own file (decision 25).
@@ -62,7 +63,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Sends once each time [addOwnFood] saves a food. Storing a food the
   /// server sent doesn't (decision 31).
@@ -86,7 +87,8 @@ class AppDatabase extends _$AppDatabase {
   /// stored before it are catalog foods at revision 0, with nothing to send.
   /// Version 7 adds units to foods and entries (decision 39) and clears the
   /// pull marker, so the next pull brings every entry again with its food,
-  /// now carrying units.
+  /// now carrying units. Version 8 adds deleted own foods (#66); none is
+  /// deleted yet, so nothing else changes.
   ///
   /// The whole upgrade runs in one transaction, steps and schema version
   /// writes together, so one that is interrupted leaves the file as it was
@@ -151,6 +153,9 @@ class AppDatabase extends _$AppDatabase {
           await m.addColumn(entries, entries.unitCount);
           await m.addColumn(entries, entries.unitGrams);
           await m.database.delete(schema.pullMarker).go();
+        },
+        from7To8: (m, schema) async {
+          await m.addColumn(schema.foods, schema.foods.deleted);
         },
       );
       return transaction(
