@@ -603,6 +603,51 @@ void main() {
     expect(find.byType(FoodSearchScreen), findsOne);
   });
 
+  testWidgets('a result deleted on the phone is gone before the refresh '
+      'answers, and a catalog result stays', (tester) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, _, _) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await _search(tester, 'yogurt');
+    expect(_tile('Home yogurt'), findsOne);
+
+    backend.holdSearches['yogurt'] = Completer();
+    await database.deleteOwnFood(yogurt.id);
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+    backend.holdSearches['yogurt']!.complete();
+    await tester.pumpAndSettle();
+    expect(_tile('Yogurt'), findsOne);
+  });
+
+  testWidgets('a result a pull deleted is gone without typing again', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, _, _) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await _search(tester, 'yogurt');
+
+    await database.storeFood(
+      Food(
+        id: yogurt.id,
+        nameAr: yogurt.nameAr,
+        nameEn: yogurt.nameEn,
+        per100g: yogurt.per100g,
+        own: true,
+        revision: 2,
+        sentRevision: 2,
+        deleted: true,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+  });
+
   group('adding a food', () {
     /// The text in the form's field with the key [key].
     String typed(WidgetTester tester, String key) =>

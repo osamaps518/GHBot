@@ -342,16 +342,20 @@ class AppDatabase extends _$AppDatabase {
     foodTable,
   )..where((food) => food.id.equals(id))).getSingleOrNull();
 
+  late final _deletedIds =
+      (selectOnly(foodTable)
+            ..addColumns([foodTable.id])
+            ..where(foodTable.deleted))
+          .map((row) => row.read(foodTable.id)!);
+
   /// The IDs of the foods deleted on the phone.
-  Future<Set<String>> deletedFoodIds() async {
-    final ids =
-        await (selectOnly(foodTable)
-              ..addColumns([foodTable.id])
-              ..where(foodTable.deleted))
-            .map((row) => row.read(foodTable.id)!)
-            .get();
-    return ids.toSet();
-  }
+  Future<Set<String>> deletedFoodIds() async =>
+      (await _deletedIds.get()).toSet();
+
+  /// [deletedFoodIds] now, and again after any change to the foods, however
+  /// it came, a pull included.
+  Stream<Set<String>> watchDeletedFoodIds() =>
+      _deletedIds.watch().map((ids) => ids.toSet());
 
   /// The own foods with a new food or change the server hasn't confirmed
   /// and will be sent, in the order they were made. A deleted food isn't

@@ -61,6 +61,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   final _text = TextEditingController();
   late final _recentFoods = widget.database.watchRecentFoods();
   late final StreamSubscription<void> _ownFoodSaved;
+  late final StreamSubscription<Set<String>> _deleted;
   Timer? _waitForTyping;
   _Results? _results;
 
@@ -80,10 +81,32 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       final query = _text.text.trim();
       if (query.isNotEmpty) _search(query, ++_latest);
     });
+    _deleted = widget.database.watchDeletedFoodIds().listen(_dropDeleted);
+  }
+
+  /// Removes the foods deleted on the phone, [deleted], from the results
+  /// shown, without a new search.
+  void _dropDeleted(Set<String> deleted) {
+    final results = _results;
+    if (results == null || !results.foods.any((f) => deleted.contains(f.id))) {
+      return;
+    }
+    setState(
+      () => _results = (
+        query: results.query,
+        foods: [
+          for (final food in results.foods)
+            if (!deleted.contains(food.id)) food,
+        ],
+        offline: results.offline,
+        failed: results.failed,
+      ),
+    );
   }
 
   @override
   void dispose() {
+    unawaited(_deleted.cancel());
     unawaited(_ownFoodSaved.cancel());
     _waitForTyping?.cancel();
     _text.dispose();
