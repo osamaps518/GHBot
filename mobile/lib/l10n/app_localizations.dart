@@ -560,6 +560,18 @@ abstract class AppLocalizations {
   /// **'طعام جديد'**
   String get newFood;
 
+  /// Title of the form for changing an own food.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الطعام'**
+  String get editFood;
+
+  /// Note on the change form: entries logged before keep the values they were logged with.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما سجّلته من قبل بهذا الطعام يبقى بقيمه القديمة.'**
+  String get changeKeepsEntries;
+
   /// No description provided for @nameInArabic.
   ///
   /// In ar, this message translates to:

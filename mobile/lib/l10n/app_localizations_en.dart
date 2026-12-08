@@ -344,6 +344,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newFood => 'New food';
 
   @override
+  String get editFood => 'Change food';
+
+  @override
+  String get changeKeepsEntries =>
+      'What you logged before with this food keeps its old values.';
+
+  @override
   String get nameInArabic => 'Name in Arabic';
 
   @override

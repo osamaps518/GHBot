@@ -15,27 +15,43 @@ enum _Value {
 
   const _Value(this.max);
   final int max;
+
+  /// This value in [per100g], in tenths.
+  int of(Nutrients per100g) => switch (this) {
+    calories => per100g.calories,
+    protein => per100g.protein,
+    carbs => per100g.carbs,
+    fat => per100g.fat,
+  };
 }
 
-/// The form for a new own food: names, an optional barcode and the values
-/// per 100 g. Save checks them as the server does (decision 38), keeps the
-/// food on the phone, which works offline, and closes with it, unless Back
-/// closed the form while it saved.
+/// The form for an own food, new or changed: names, an optional barcode and
+/// the values per 100 g. Save checks them as the server does (decision 38),
+/// keeps the food on the phone, which works offline, and closes with it,
+/// unless Back closed the form while it saved.
+///
+/// With a [food] the form changes it (decision 31): the fields start from
+/// it, and a note says what was logged keeps its old values (decision 21).
 class OwnFoodFormScreen extends StatefulWidget {
   const OwnFoodFormScreen({
     super.key,
     required this.database,
+    this.food,
     this.name,
     this.barcode,
   });
 
   final AppDatabase database;
 
+  /// The own food to change, or null for a new one.
+  final Food? food;
+
   /// A name to start with: the text searched for. It goes in the Arabic
-  /// field when it has an Arabic letter, otherwise in the English one.
+  /// field when it has an Arabic letter, otherwise in the English one. Not
+  /// used with a [food].
   final String? name;
 
-  /// A barcode to start with: the code scanned.
+  /// A barcode to start with: the code scanned. Not used with a [food].
   final String? barcode;
 
   @override
@@ -48,14 +64,22 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
     unicode: true,
   ).hasMatch(widget.name ?? '');
   late final _nameAr = TextEditingController(
-    text: _startsArabic ? widget.name : null,
+    text: widget.food?.nameAr ?? (_startsArabic ? widget.name : null),
   );
   late final _nameEn = TextEditingController(
-    text: _startsArabic ? null : widget.name,
+    text: widget.food?.nameEn ?? (_startsArabic ? null : widget.name),
   );
-  late final _barcode = TextEditingController(text: widget.barcode);
-  final _values = {
-    for (final value in _Value.values) value: TextEditingController(),
+  late final _barcode = TextEditingController(
+    text: widget.food?.barcode ?? widget.barcode,
+  );
+  late final _values = {
+    for (final value in _Value.values)
+      value: TextEditingController(
+        text: switch (widget.food?.per100g) {
+          final per100g? => formatTenths(value.of(per100g)),
+          null => null,
+        },
+      ),
   };
 
   /// Set once Save was tapped with values the server would refuse: from
@@ -89,12 +113,21 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
       return;
     }
     setState(() => _saving = true);
-    final food = await widget.database.addOwnFood(
-      nameAr: draft.nameAr,
-      nameEn: draft.nameEn,
-      per100g: per100g,
-      barcode: draft.barcode,
-    );
+    final changing = widget.food;
+    final food = changing == null
+        ? await widget.database.addOwnFood(
+            nameAr: draft.nameAr,
+            nameEn: draft.nameEn,
+            per100g: per100g,
+            barcode: draft.barcode,
+          )
+        : await widget.database.changeOwnFood(
+            changing,
+            nameAr: draft.nameAr,
+            nameEn: draft.nameEn,
+            per100g: per100g,
+            barcode: draft.barcode,
+          );
     if (mounted && ModalRoute.of(context)!.isCurrent) {
       Navigator.pop(context, food);
     }
@@ -108,7 +141,9 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
     final draft = _draft;
     final errors = _showErrors ? draft : null;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.newFood)),
+      appBar: AppBar(
+        title: Text(widget.food == null ? l10n.newFood : l10n.editFood),
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -129,7 +164,7 @@ class _OwnFoodFormScreenState extends State<OwnFoodFormScreen> {
                     onChanged: _changed,
                   ),
                   const SizedBox(height: 20),
-                  const _ValuesHeading(),
+                  _ValuesHeading(changing: widget.food != null),
                   const SizedBox(height: 12),
                   for (final value in _Value.values) ...[
                     _ValueField(
@@ -367,8 +402,12 @@ class _BarcodeField extends StatelessWidget {
   }
 }
 
+/// The heading of the values, with the hint to copy them from the label, or
+/// when [changing], the note that earlier entries keep their old values.
 class _ValuesHeading extends StatelessWidget {
-  const _ValuesHeading();
+  const _ValuesHeading({required this.changing});
+
+  final bool changing;
 
   @override
   Widget build(BuildContext context) {
@@ -379,12 +418,32 @@ class _ValuesHeading extends StatelessWidget {
       spacing: 2,
       children: [
         Text(l10n.valuesPer100g, style: theme.textTheme.titleMedium),
-        Text(
-          l10n.valuesHint,
-          style: theme.textTheme.bodySmall!.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        if (changing)
+          Row(
+            spacing: 8,
+            children: [
+              Icon(
+                Icons.info_outline,
+                size: 18,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              Expanded(
+                child: Text(
+                  l10n.changeKeepsEntries,
+                  style: theme.textTheme.bodyMedium!.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          )
+        else
+          Text(
+            l10n.valuesHint,
+            style: theme.textTheme.bodySmall!.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
       ],
     );
   }
