@@ -170,6 +170,7 @@ def test_food_search_requires_sign_in_and_returns_rounded_food(
             "barcode": None,
             "own": False,
             "revision": 0,
+            "deleted": False,
         }
     ]
 
