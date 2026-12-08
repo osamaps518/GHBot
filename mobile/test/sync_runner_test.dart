@@ -1246,6 +1246,49 @@ void main() {
       ]);
     });
 
+    test('an edit still queued for a food deleted while another food is '
+        'being sent is not sent: the delete wins', () async {
+      final foods = [
+        await addMaamoul(),
+        await database.addOwnFood(
+          nameAr: null,
+          nameEn: 'Hummus',
+          per100g: Nutrients.zero,
+          barcode: null,
+        ),
+      ]..sort((a, b) => a.id.compareTo(b.id));
+      final [first, second] = foods;
+      await runner.run();
+      for (final food in foods) {
+        await database.changeOwnFood(
+          food,
+          nameAr: null,
+          nameEn: 'Changed ${food.id}',
+          per100g: food.per100g,
+          barcode: null,
+        );
+      }
+      backend.requests.clear();
+      backend.holdSave = Completer();
+      final running = runner.run();
+      await pumpEventQueue();
+
+      await database.deleteOwnFood(second.id);
+      backend.holdSave!.complete();
+      await running;
+
+      expect(calls(), [
+        'PUT /me/foods/${first.id}',
+        'DELETE /me/foods/${second.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(
+        backend.ownFoods[second.id],
+        containsPair('name_en', second.nameEn),
+      );
+      expect(backend.ownFoods[second.id], containsPair('deleted', true));
+    });
+
     test('a delete is sent, confirmed, and not sent again; the row stays on '
         'the phone', () async {
       final food = await addMaamoul();
