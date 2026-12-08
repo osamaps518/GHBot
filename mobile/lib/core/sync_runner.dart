@@ -110,14 +110,17 @@ class SyncRunner {
 
   /// Sends, each in turn: the unsent own foods, which are new foods and
   /// changes, each read again just before it goes, so a food deleted while
-  /// an earlier call was in flight sends no change (decision 31); then the unsent entries; then the deletes of own foods; then
-  /// pulls (decision 31). Foods go first, so a new own food's entries go in
-  /// the same run; the entries of an own food still unsent or refused wait
-  /// ([AppDatabase.entriesToSend]). Deletes go after the entries, so the
-  /// server still has the food when they arrive. A failed call stops the
-  /// run, and the retry timer starts: after a failed send, the pull waits
-  /// for the next run. Another user's sign-in stops it too: this user's rows
-  /// are never sent or pulled with it.
+  /// an earlier call was in flight sends no change; then the unsent entries;
+  /// then the deletes of own foods; then pulls (decision 31). Foods go
+  /// first, so a new own food's entries go in the same run; the entries of
+  /// an own food still unsent or refused wait ([AppDatabase.entriesToSend]).
+  /// Deletes go after the entries, so the server still has the food when
+  /// they arrive. A failed call stops the run, and the retry timer starts:
+  /// after a failed send, the pull waits for the next run. An entry that
+  /// waited for its food and can go after the deletes and the pull, such as
+  /// one behind a food change the server has since deleted, makes one more
+  /// run follow at once, since no write on the phone will. Another user's sign-in stops the run too:
+  /// this user's rows are never sent or pulled with it.
   Future<void> _runOnce() async {
     _retry?.cancel();
     try {
@@ -130,17 +133,32 @@ class SyncRunner {
         if (_closed || _session.userId != userId) return;
         await _foodLogApi.send(_database, entry);
       }
+      final waiting = await _waitingEntryIds();
       for (final food in await _database.unsentOwnFoodDeletes()) {
         if (_closed || _session.userId != userId) return;
         await _foodsApi.sendDelete(_database, food);
       }
       if (_closed || _session.userId != userId) return;
       await _foodLogApi.pull(_database, userId);
+      final released = await _database.entriesToSend();
+      if (released.any((entry) => waiting.contains(entry.id))) _again = true;
     } on ApiFailure {
       if (!_closed) _retryLater();
       return;
     }
     _retryAfter = _firstRetry;
+  }
+
+  /// The IDs of the unsent entries that wait for their food, which the
+  /// deletes or the pull may release.
+  Future<Set<String>> _waitingEntryIds() async {
+    final sendable = {
+      for (final entry in await _database.entriesToSend()) entry.id,
+    };
+    return {
+      for (final entry in await _database.unsentEntries())
+        if (!sendable.contains(entry.id)) entry.id,
+    };
   }
 
   void _retryLater() {
