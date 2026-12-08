@@ -176,7 +176,7 @@ class FakeBackend {
     (request) => request.url.path.startsWith('/me/food-log/entries/'),
   );
 
-  /// The PUT calls for own foods.
+  /// The PUT and DELETE calls for own foods.
   Iterable<http.Request> get ownFoodRequests =>
       requests.where((request) => request.url.path.startsWith('/me/foods/'));
 
@@ -218,6 +218,9 @@ class FakeBackend {
     if (foodId != null && request.method == 'PUT') {
       return _ownFood(request, foodId, subject);
     }
+    if (foodId != null && request.method == 'DELETE') {
+      return _deleteOwnFood(foodId, subject);
+    }
     final code = RegExp(r'^/foods/barcode/(\d{8,14})$')
         .firstMatch(request.url.path)?[1];
     if (code != null && request.method == 'GET') {
@@ -243,10 +246,11 @@ class FakeBackend {
         await holdSearches[query]?.future;
         return _json([
           for (final food in _visibleFoods(subject))
-            if ([
-              food['name_ar'],
-              food['name_en'],
-            ].any((name) => '$name'.toLowerCase().contains(query)))
+            if (food['deleted'] != true &&
+                [
+                  food['name_ar'],
+                  food['name_en'],
+                ].any((name) => '$name'.toLowerCase().contains(query)))
               food,
         ]);
       case 'GET /me/targets':
@@ -347,7 +351,7 @@ class FakeBackend {
     };
     final matches = [
       for (final food in _visibleFoods(subject))
-        if (twins.contains(food['barcode'])) food,
+        if (food['deleted'] != true && twins.contains(food['barcode'])) food,
     ];
     if (matches.isEmpty) return _json({'detail': 'Food not found'}, 404);
     matches.sort((a, b) {
@@ -369,7 +373,8 @@ class FakeBackend {
     final stored = ownFoods[id];
     final sent = (jsonDecode(request.body) as Map).cast<String, Object?>();
     if (stored != null &&
-        (stored['revision'] as int) >= (sent['revision'] as int)) {
+        (stored['deleted'] == true ||
+            (stored['revision'] as int) >= (sent['revision'] as int))) {
       return _json(stored);
     }
     ownFoods[id] = {
@@ -382,6 +387,25 @@ class FakeBackend {
     };
     _foodTicks[id] = ++_clock;
     return _json(ownFoods[id], stored == null ? 201 : 200);
+  }
+
+  /// Answers `DELETE /me/foods/{id}` as the server does (docs/decisions.md,
+  /// 31): 204 for the subject's own food, also when it is deleted already,
+  /// which then stays and is pulled with `deleted` true; 404 for an ID it
+  /// doesn't know; 409 for a catalog food's or another subject's ID. The
+  /// revision doesn't change.
+  http.Response _deleteOwnFood(String id, String subject) {
+    final stored = ownFoods[id];
+    if (foods.any((food) => food['id'] == id) ||
+        (stored != null && _ownFoodOwners[id] != subject)) {
+      return _json({'detail': 'Food ID is not owned'}, 409);
+    }
+    if (stored == null) return _json({'detail': 'Food not found'}, 404);
+    if (stored['deleted'] != true) {
+      ownFoods[id] = {...stored, 'deleted': true};
+      _foodTicks[id] = ++_clock;
+    }
+    return http.Response('', 204);
   }
 
   /// Answers `GET /me/food-log/changes` as the server does

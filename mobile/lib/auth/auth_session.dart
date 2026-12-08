@@ -128,6 +128,13 @@ class AuthSession {
     return _parse(() => parse(_client.decode(response)));
   }
 
+  /// Sends an authorized `DELETE` whose success answers 204, with no body.
+  /// A status of 300 or more throws a `ServerFailure`.
+  Future<void> deleteWithoutAnswer(String path) async {
+    final response = await _sendAuthorized('DELETE', path);
+    if (response.statusCode >= 300) throw ServerFailure(response.statusCode);
+  }
+
   /// Sends with the current token, and once more with a new one after a 401.
   /// Calls made in parallel share one new token.
   ///

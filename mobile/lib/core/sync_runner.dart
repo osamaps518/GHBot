@@ -72,7 +72,8 @@ class SyncRunner {
     _afterChange = Timer(const Duration(seconds: 2), run);
   }
 
-  /// Sends the unsent own foods and entries, then pulls, one run at a time.
+  /// Sends the unsent own foods, entries and own food deletes, then pulls,
+  /// one run at a time.
   /// Asked for during a run, it makes one more run after that one, however
   /// often it was asked. The future completes when no run is left.
   Future<void> run() {
@@ -107,13 +108,15 @@ class SyncRunner {
     }
   }
 
-  /// Sends each unsent own food in turn, then each unsent entry, then
-  /// pulls. Foods go first, so a new own food's entries go in the same run;
-  /// the entries of an own food still unsent or refused wait
-  /// ([AppDatabase.entriesToSend]). A failed call stops the run, and the
-  /// retry timer starts: after a failed send, the pull waits for the next
-  /// run. Another user's sign-in stops it too: this user's rows are never
-  /// sent or pulled with it.
+  /// Sends, each in turn: the unsent own foods, which are new foods and
+  /// changes; then the unsent entries; then the deletes of own foods; then
+  /// pulls (decision 31). Foods go first, so a new own food's entries go in
+  /// the same run; the entries of an own food still unsent or refused wait
+  /// ([AppDatabase.entriesToSend]). Deletes go after the entries, so the
+  /// server still has the food when they arrive. A failed call stops the
+  /// run, and the retry timer starts: after a failed send, the pull waits
+  /// for the next run. Another user's sign-in stops it too: this user's rows
+  /// are never sent or pulled with it.
   Future<void> _runOnce() async {
     _retry?.cancel();
     try {
@@ -124,6 +127,10 @@ class SyncRunner {
       for (final entry in await _database.entriesToSend()) {
         if (_closed || _session.userId != userId) return;
         await _foodLogApi.send(_database, entry);
+      }
+      for (final food in await _database.unsentOwnFoodDeletes()) {
+        if (_closed || _session.userId != userId) return;
+        await _foodsApi.sendDelete(_database, food);
       }
       if (_closed || _session.userId != userId) return;
       await _foodLogApi.pull(_database, userId);
