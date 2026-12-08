@@ -648,6 +648,28 @@ void main() {
     expect(_tile('Yogurt'), findsOne);
   });
 
+  testWidgets("online, the server's old copy of an own food renamed away "
+      'from the query is not shown; the catalog food is', (tester) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, _, foodsApi) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await foodsApi.send(database, yogurt);
+    await database.changeOwnFood(
+      yogurt,
+      nameAr: null,
+      nameEn: 'Apple',
+      per100g: yogurt.per100g,
+      barcode: null,
+    );
+
+    await _search(tester, 'yogurt');
+
+    expect(backend.ownFoods[yogurt.id], containsPair('name_en', 'Home yogurt'));
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Apple'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+  });
+
   group('adding a food', () {
     /// The text in the form's field with the key [key].
     String typed(WidgetTester tester, String key) =>

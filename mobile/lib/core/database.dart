@@ -337,6 +337,10 @@ class AppDatabase extends _$AppDatabase {
     return row.getSingle();
   });
 
+  /// The phone's rows of the foods with the IDs [ids], deleted or not.
+  Future<List<Food>> storedFoods(Iterable<String> ids) =>
+      (select(foodTable)..where((food) => food.id.isIn(ids))).get();
+
   /// The phone's row of the food [id], deleted or not, or null.
   Future<Food?> storedFood(String id) => (select(
     foodTable,

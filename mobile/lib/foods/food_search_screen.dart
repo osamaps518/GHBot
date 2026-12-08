@@ -133,9 +133,14 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     var failed = false;
     var foods = const <Food>[];
     try {
+      final found = await widget.foodsApi.search(query);
       foods = _withWaitingOwnFoods(
-        await widget.foodsApi.search(query),
+        found,
         await widget.database.searchStoredFoods(query),
+        await widget.database.storedFoods([
+          for (final food in found)
+            if (food.own) food.id,
+        ]),
         await widget.database.deletedFoodIds(),
       );
     } on ConnectionFailure {
@@ -158,24 +163,37 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   /// The server's [found] foods, after the matching [stored] own foods with a
   /// change the server hasn't confirmed, refused or not: the server doesn't
   /// have that change, or the food at all. The phone's copy replaces the
-  /// server's, and own foods stay first. A food the phone has deleted is
-  /// dropped from both: the server may not have the delete yet, and a
-  /// delete may land between reading [stored] and [deleted] (decision 31).
+  /// server's, and own foods stay first. A found own food the phone [known]
+  /// has at a newer revision is dropped, matching the query or not: the
+  /// phone's copy shows only if it matches, as a stored one. A food the
+  /// phone has deleted is dropped from both: the server may not have the
+  /// delete yet, and a delete may land between the reads (decision 31).
   List<Food> _withWaitingOwnFoods(
     List<Food> found,
     List<Food> stored,
+    List<Food> known,
     Set<String> deleted,
   ) {
+    final newerOnPhone = {
+      for (final food in found)
+        for (final local in known)
+          if (local.id == food.id && local.revision > food.revision) food.id,
+    };
     final waiting = [
       for (final food in stored)
-        if (food.revision > food.sentRevision && !deleted.contains(food.id))
+        if ((food.revision > food.sentRevision ||
+                newerOnPhone.contains(food.id)) &&
+            !deleted.contains(food.id))
           food,
     ];
     final waitingIds = {for (final food in waiting) food.id};
     return [
       ...waiting,
       for (final food in found)
-        if (!waitingIds.contains(food.id) && !deleted.contains(food.id)) food,
+        if (!waitingIds.contains(food.id) &&
+            !newerOnPhone.contains(food.id) &&
+            !deleted.contains(food.id))
+          food,
     ];
   }
 
