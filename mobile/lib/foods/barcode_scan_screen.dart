@@ -170,9 +170,11 @@ Widget scannerCamera({
 
 /// Shows the camera and passes on what it reads. It stops the camera while
 /// the app isn't in front and starts it again, which the scanner does by
-/// itself only without a controller of our own. A start that fails is
-/// passed on once, as [CameraProblem.permissionDenied] when the permission
-/// was refused, otherwise as [CameraProblem.other].
+/// itself only without a controller of our own. The starts and stops run one
+/// at a time, and when the app changes again meanwhile, the camera ends in
+/// the state the app last asked for. A start that fails is passed on once,
+/// as [CameraProblem.permissionDenied] when the permission was refused,
+/// otherwise as [CameraProblem.other].
 class _ScannerCamera extends StatefulWidget {
   const _ScannerCamera({required this.onCode, required this.onProblem});
 
@@ -194,6 +196,15 @@ class _ScannerCameraState extends State<_ScannerCamera>
     ],
   );
   var _problemSent = false;
+  var _disposed = false;
+
+  /// Whether the camera should run: false from the app going away until it
+  /// is back.
+  var _wanted = true;
+
+  /// What the last start or stop asked of the camera.
+  var _applied = true;
+  var _applying = false;
 
   @override
   void initState() {
@@ -220,9 +231,11 @@ class _ScannerCameraState extends State<_ScannerCamera>
     if (!_controller.value.hasCameraPermission) return;
     switch (state) {
       case AppLifecycleState.resumed:
-        unawaited(_controller.start());
+        _wanted = true;
+        unawaited(_apply());
       case AppLifecycleState.inactive:
-        unawaited(_controller.stop());
+        _wanted = false;
+        unawaited(_apply());
       case AppLifecycleState.hidden ||
           AppLifecycleState.paused ||
           AppLifecycleState.detached:
@@ -230,8 +243,22 @@ class _ScannerCameraState extends State<_ScannerCamera>
     }
   }
 
+  Future<void> _apply() async {
+    if (_applying) return;
+    _applying = true;
+    try {
+      while (!_disposed && _applied != _wanted) {
+        _applied = _wanted;
+        await (_wanted ? _controller.start() : _controller.stop());
+      }
+    } finally {
+      _applying = false;
+    }
+  }
+
   @override
   void dispose() {
+    _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_sendProblem);
     super.dispose();
