@@ -670,6 +670,21 @@ void main() {
     expect(_tile('Yogurt'), findsOne);
   });
 
+  testWidgets('saving a food before the typing delay ends asks the server '
+      'once, and shows it', (tester) async {
+    final backend = FakeBackend();
+    final (database, _, _) = await _pumpSearch(tester, backend);
+
+    await tester.enterText(find.byType(TextField), 'yogurt');
+    await tester.pump(const Duration(milliseconds: 100));
+    await _addYogurt(database);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(backend.requestsTo('GET', '/foods'), hasLength(1));
+    expect(_tile('Home yogurt'), findsOne);
+  });
+
   group('adding a food', () {
     /// The text in the form's field with the key [key].
     String typed(WidgetTester tester, String key) =>
