@@ -93,6 +93,15 @@ bool ownFoodNameFits(String? name) =>
 bool ownFoodBarcodeFits(String? barcode) =>
     barcode == null || RegExp(r'^[0-9]{8,14}$').hasMatch(barcode);
 
+/// The forms of [code] that mean the same barcode, [code] first: a 12-digit
+/// code and the same code with a leading 0 are one, since UPC-A is EAN-13
+/// with a leading 0 (decision 40). Any other code has no twin.
+List<String> barcodeTwins(String code) => [
+  code,
+  if (code.length == 12) '0$code',
+  if (code.length == 13 && code.startsWith('0')) code.substring(1),
+];
+
 /// Empty, or only characters that are spaces to Dart or to the server, so
 /// the phone never takes a name the server calls blank (decision 38).
 final _blank = RegExp(r'^[\s\x1c-\x1f\x85]*$');

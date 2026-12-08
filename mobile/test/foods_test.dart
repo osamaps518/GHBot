@@ -249,6 +249,77 @@ void main() {
     });
   });
 
+  group('finding a stored food by its barcode', () {
+    late AppDatabase database;
+
+    setUp(() {
+      database = AppDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+    });
+    tearDown(() => database.close());
+
+    Food withBarcode(String id, String? barcode, {bool own = false}) => Food(
+      id: id,
+      nameAr: null,
+      nameEn: id,
+      per100g: Nutrients.zero,
+      own: own,
+      barcode: barcode,
+      revision: own ? 1 : 0,
+      sentRevision: own ? 1 : 0,
+    );
+
+    Future<String?> found(String code) async =>
+        (await database.findStoredFoodByBarcode(code))?.id;
+
+    test('a code is its own twin, or the same code with a leading 0', () {
+      expect(barcodeTwins('6251003451205'), ['6251003451205']);
+      expect(barcodeTwins('012345678905'), ['012345678905', '0012345678905']);
+      expect(barcodeTwins('0012345678905'), ['0012345678905', '012345678905']);
+      expect(barcodeTwins('96385074'), ['96385074']);
+    });
+
+    test('finds a food by its barcode, and nothing for another', () async {
+      await database.storeFood(withBarcode('labneh', '6251003451205'));
+
+      expect(await found('6251003451205'), 'labneh');
+      expect(await found('6251003451206'), isNull);
+    });
+
+    test(
+      'a 12-digit code and the same code with a leading 0 are one',
+      () async {
+        await database.storeFood(withBarcode('wide', '0012345678905'));
+        await database.storeFood(withBarcode('narrow', '987654321098'));
+
+        expect(await found('012345678905'), 'wide');
+        expect(await found('0987654321098'), 'narrow');
+      },
+    );
+
+    test('an own food wins over a catalog food with the larger ID', () async {
+      await database.storeFood(withBarcode('z-catalog', '6251003451205'));
+      await database.storeFood(
+        withBarcode('a-own', '6251003451205', own: true),
+      );
+
+      expect(await found('6251003451205'), 'a-own');
+    });
+
+    test('of two own foods, the one with the larger ID wins', () async {
+      const older = '019ae3f0-0000-7000-8000-000000000001';
+      const newer = '019ae3f0-0001-7000-8000-000000000001';
+      await database.storeFood(withBarcode(newer, '6251003451205', own: true));
+      await database.storeFood(withBarcode(older, '6251003451205', own: true));
+
+      expect(await found('6251003451205'), newer);
+    });
+  });
+
   test('recent foods take the newest entry when two share a second', () async {
     final database = AppDatabase(
       DatabaseConnection(
