@@ -134,8 +134,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   /// The server's [found] foods, after the matching [stored] own foods with a
   /// change the server hasn't confirmed, refused or not: the server doesn't
   /// have that change, or the food at all. The phone's copy replaces the
-  /// server's, and own foods stay first. A found food the phone has deleted
-  /// is dropped: the server may not have the delete yet (decision 31).
+  /// server's, and own foods stay first. A food the phone has deleted is
+  /// dropped from both: the server may not have the delete yet, and a
+  /// delete may land between reading [stored] and [deleted] (decision 31).
   List<Food> _withWaitingOwnFoods(
     List<Food> found,
     List<Food> stored,
@@ -143,7 +144,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   ) {
     final waiting = [
       for (final food in stored)
-        if (food.revision > food.sentRevision) food,
+        if (food.revision > food.sentRevision && !deleted.contains(food.id))
+          food,
     ];
     final waitingIds = {for (final food in waiting) food.id};
     return [
