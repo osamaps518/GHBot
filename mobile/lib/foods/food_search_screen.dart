@@ -29,7 +29,9 @@ typedef _Results = ({
 /// stay until the next ones arrive. Below the results, or in place of them,
 /// "Add your food" opens the form for an own food; once saved, it is the
 /// food chosen, at 100 g. The scan button at the end of the field opens the
-/// barcode scanner; the food it finds is chosen like a tapped result.
+/// barcode scanner; the food it finds is chosen like a tapped result. An own
+/// food's row has an edit icon that opens its change form; the search runs
+/// again after any own food is saved, changed or deleted.
 class FoodSearchScreen extends StatefulWidget {
   const FoodSearchScreen({
     super.key,
@@ -58,6 +60,7 @@ class FoodSearchScreen extends StatefulWidget {
 class _FoodSearchScreenState extends State<FoodSearchScreen> {
   final _text = TextEditingController();
   late final _recentFoods = widget.database.watchRecentFoods();
+  late final StreamSubscription<void> _ownFoodSaved;
   Timer? _waitForTyping;
   _Results? _results;
 
@@ -70,7 +73,17 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   int _latest = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _ownFoodSaved = widget.database.ownFoodSaved.listen((_) {
+      final query = _text.text.trim();
+      if (query.isNotEmpty) _search(query, ++_latest);
+    });
+  }
+
+  @override
   void dispose() {
+    unawaited(_ownFoodSaved.cancel());
     _waitForTyping?.cancel();
     _text.dispose();
     super.dispose();
@@ -178,6 +191,20 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     if (food != null && mounted) await _choose(food);
   }
 
+  /// Opens the change form of the own food [food]. A food the server sent
+  /// may not be on the phone yet, so it is stored first.
+  Future<void> _edit(Food food) async {
+    await widget.database.storeFood(food);
+    if (!mounted) return;
+    await Navigator.push<Food>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            OwnFoodFormScreen(database: widget.database, food: food),
+      ),
+    );
+  }
+
   /// Opens the form, starting with the text typed now as the name, and
   /// chooses the food it saved.
   Future<void> _addOwnFood() async {
@@ -221,6 +248,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
             _RecentFoods(
               foods: _recentFoods,
               onChosen: (food, amount) => _choose(food, recentAmount: amount),
+              onEdit: _edit,
             )
           else if (results == null)
             const Padding(
@@ -232,7 +260,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
           else if (results.foods.isEmpty)
             _NoResults(query: results.query, onAdd: _addOwnFood)
           else ...[
-            _FoundFoods(foods: results.foods, onChosen: _choose),
+            _FoundFoods(foods: results.foods, onChosen: _choose, onEdit: _edit),
             _AddBelowResults(onAdd: _addOwnFood),
           ],
         ],
@@ -291,10 +319,15 @@ class _SearchField extends StatelessWidget {
 /// The foods logged most recently, each with the amount it was last logged
 /// with. Nothing shows before the first entry.
 class _RecentFoods extends StatelessWidget {
-  const _RecentFoods({required this.foods, required this.onChosen});
+  const _RecentFoods({
+    required this.foods,
+    required this.onChosen,
+    required this.onEdit,
+  });
 
   final Stream<List<({Food food, EntryAmount amount, int calories})>> foods;
   final void Function(Food food, EntryAmount amount) onChosen;
+  final void Function(Food food) onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -323,6 +356,7 @@ class _RecentFoods extends StatelessWidget {
                     detail: '${formatTenths(amount.grams)} ${l10n.gramsUnit}',
                     calories: calories,
                     onTap: () => onChosen(food, amount),
+                    onEdit: food.own ? () => onEdit(food) : null,
                   ),
               ],
             ),
@@ -335,10 +369,15 @@ class _RecentFoods extends StatelessWidget {
 
 /// The search results, with their calories per 100 g.
 class _FoundFoods extends StatelessWidget {
-  const _FoundFoods({required this.foods, required this.onChosen});
+  const _FoundFoods({
+    required this.foods,
+    required this.onChosen,
+    required this.onEdit,
+  });
 
   final List<Food> foods;
   final void Function(Food food) onChosen;
+  final void Function(Food food) onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -351,6 +390,7 @@ class _FoundFoods extends StatelessWidget {
             detail: l10n.per100g,
             calories: food.per100g.calories,
             onTap: () => onChosen(food),
+            onEdit: food.own ? () => onEdit(food) : null,
           ),
       ],
     );
@@ -375,20 +415,22 @@ class _FoodList extends StatelessWidget {
 }
 
 /// A food's name, a detail line, and calories in tenths. The trainee's own
-/// food has a badge by its name, and one the server refused is tinted, as
-/// in the diary.
+/// food has a badge by its name and, given [onEdit], an edit icon by the
+/// calories; one the server refused is tinted, as in the diary.
 class _FoodTile extends StatelessWidget {
   const _FoodTile({
     required this.food,
     required this.detail,
     required this.calories,
     required this.onTap,
+    required this.onEdit,
   });
 
   final Food food;
   final String detail;
   final int calories;
   final VoidCallback onTap;
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -414,17 +456,28 @@ class _FoodTile extends StatelessWidget {
             )
           : name,
       subtitle: Text(detail),
-      trailing: Text.rich(
-        TextSpan(
-          text: '${roundTenths(calories)}',
-          style: theme.textTheme.titleSmall,
-          children: [
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text.rich(
             TextSpan(
-              text: ' ${l10n.caloriesUnit}',
-              style: theme.textTheme.bodySmall!.copyWith(color: muted),
+              text: '${roundTenths(calories)}',
+              style: theme.textTheme.titleSmall,
+              children: [
+                TextSpan(
+                  text: ' ${l10n.caloriesUnit}',
+                  style: theme.textTheme.bodySmall!.copyWith(color: muted),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          if (onEdit != null)
+            IconButton(
+              tooltip: l10n.changeFoodTooltip,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: onEdit,
+            ),
+        ],
       ),
       onTap: onTap,
     );

@@ -578,6 +578,12 @@ abstract class AppLocalizations {
   /// **'لن يظهر هذا الطعام في البحث ولا عند مسح الباركود. ما سجّلته منه من قبل يبقى في يومياتك كما هو. لا يمكن التراجع عن الحذف.'**
   String get deleteFoodBody;
 
+  /// Tooltip of the edit icon on an own food's row, which opens its change form.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل'**
+  String get changeFoodTooltip;
+
   /// No description provided for @nameInArabic.
   ///
   /// In ar, this message translates to:

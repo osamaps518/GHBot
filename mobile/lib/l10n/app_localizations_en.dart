@@ -355,6 +355,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This food won\'t show in search or when you scan a barcode. What you logged with it stays in your diary as it is. This can\'t be undone.';
 
   @override
+  String get changeFoodTooltip => 'Change';
+
+  @override
   String get nameInArabic => 'Name in Arabic';
 
   @override
