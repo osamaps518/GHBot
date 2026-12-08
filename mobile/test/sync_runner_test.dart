@@ -1587,6 +1587,59 @@ void main() {
       expect(backend.entries, contains(entryId));
     });
 
+    for (final (phase, lost, next) in [
+      ('creating the food', 'PUT /me/foods/', {'food', 'entry', 'delete'}),
+      ('sending the entry', 'PUT /me/food-log/entries/', {'entry', 'delete'}),
+      ('deleting the food', 'DELETE /me/foods/', {'delete'}),
+      ('pulling', 'GET /me/food-log/changes', <String>{}),
+    ]) {
+      test('a food made, logged and deleted offline, with the answer lost '
+          'while $phase and the app restarted: the next run starts there and '
+          'drains the queues', () async {
+        final storage = PhoneStorage();
+        await database.close();
+        database = storage.open(userIdFor('alice'));
+        runner = SyncRunner(
+          session: session,
+          userId: userIdFor('alice'),
+          database: database,
+        );
+        final (:food, :entryId) = await makeLogAndDelete();
+        backend.intercept = (request) {
+          if ('${request.method} ${request.url.path}'.startsWith(lost)) {
+            backend.loseAnswers = true;
+          }
+          return null;
+        };
+        await runner.run();
+        await database.close();
+
+        database = storage.open(userIdFor('alice'));
+        addTearDown(database.close);
+        runner = SyncRunner(
+          session: session,
+          userId: userIdFor('alice'),
+          database: database,
+        );
+        backend.intercept = null;
+        backend.loseAnswers = false;
+        backend.requests.clear();
+        await runner.run();
+
+        expect(calls(), [
+          if (next.contains('food')) 'PUT /me/foods/${food.id}',
+          if (next.contains('entry')) 'PUT /me/food-log/entries/$entryId',
+          if (next.contains('delete')) 'DELETE /me/foods/${food.id}',
+          'GET /me/food-log/changes',
+        ]);
+        expect(backend.entries[entryId], containsPair('food_id', food.id));
+        expect(backend.ownFoods[food.id], containsPair('deleted', true));
+        expect(await database.unsentOwnFoods(), isEmpty);
+        expect(await database.unsentOwnFoodDeletes(), isEmpty);
+        expect(await database.unsentEntries(), isEmpty);
+      });
+    }
+
     test("a food made, logged and deleted while a run is past its food step "
         "gets no delete in that run: the next run creates it, sends its "
         "entry, then deletes it", () async {
