@@ -1,11 +1,14 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from ghbot.config import Settings
+from ghbot.foods.application import delete_own_food
 
 CATALOG_BARCODE = "2999000000668"
 
@@ -149,6 +152,57 @@ def test_delete_keeps_an_own_food_and_can_be_repeated(client, auth_headers):
     stored = client.put(url, headers=headers, json=own_food())
     assert stored.status_code == 200
     assert stored.json() == {**created.json(), "deleted": True}
+
+
+def test_delete_still_deletes_a_food_created_while_it_runs(
+    client, auth_headers, engine, monkeypatch
+):
+    user_id = UUID(client.get("/me", headers=auth_headers()).json()["id"])
+    food_id = uuid7()
+
+    async def delete():
+        async_engine = create_async_engine(Settings().database_url.get_secret_value())
+        sessions = async_sessionmaker(async_engine, expire_on_commit=False)
+        try:
+            async with sessions() as session:
+                scalar = session.scalar
+                first_call = True
+
+                async def scalar_with_concurrent_create(statement):
+                    nonlocal first_call
+                    result = await scalar(statement)
+                    if first_call:
+                        first_call = False
+                        assert result is None
+                        with engine.begin() as connection:
+                            connection.execute(
+                                text("""
+                                    INSERT INTO foods
+                                        (id, name_en, source, owner_id, calories,
+                                         protein, carbs, fat, revision)
+                                    VALUES (:id, 'x', 'trainee', :owner, 1, 1, 1, 1, 1)
+                                """),
+                                {"id": food_id, "owner": user_id},
+                            )
+                    return result
+
+                monkeypatch.setattr(session, "scalar", scalar_with_concurrent_create)
+                await delete_own_food(session, user_id, food_id)
+        finally:
+            await async_engine.dispose()
+
+    try:
+        asyncio.run(delete())
+        with engine.connect() as connection:
+            deleted = connection.execute(
+                text("SELECT deleted FROM foods WHERE id = :id"), {"id": food_id}
+            ).scalar_one()
+        assert deleted is True
+    finally:
+        with engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM foods WHERE id = :id"), {"id": food_id}
+            )
 
 
 def test_delete_unknown_food_returns_404(client, auth_headers):
