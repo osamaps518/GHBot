@@ -10,7 +10,7 @@ For other modules:
         lists them.
     changed_foods: visible foods for a pull, rounded like search: the
         trainee's own foods and used foods that changed since a marker, and
-        those of the pulled entries, changed or not.
+        those of the pulled entries, changed or not. Includes deleted own foods.
     visible_foods: select the catalog and a trainee's own foods.
 
 For wiring the app (main.py):
@@ -22,6 +22,8 @@ For wiring the app (main.py):
         PUT /me/foods/{id}: save the caller's own food if its revision is
             newer, else return the stored one; 409 if the id is a catalog food
             or another trainee's.
+        DELETE /me/foods/{id}: mark an own food deleted; 204 for repeat deletes,
+            404 for an unknown id, 409 for a catalog or another trainee's id.
 """
 
 from ghbot.foods.application import changed_foods, visible_foods

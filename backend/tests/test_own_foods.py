@@ -3,13 +3,20 @@ from uuid import uuid7
 
 import pytest
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
 
 from ghbot.config import Settings
 
 
 @pytest.fixture
-def catalog_food():
+def engine():
     engine = create_engine(Settings().database_url.get_secret_value())
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def catalog_food(engine):
     food_id = uuid7()
     with engine.begin() as connection:
         connection.execute(
@@ -21,7 +28,6 @@ def catalog_food():
     yield str(food_id)
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM foods WHERE id = :id"), {"id": food_id})
-    engine.dispose()
 
 
 def own_food(**changes):
@@ -57,6 +63,7 @@ def test_create_replace_and_stale_revision_return_stored_food(client, auth_heade
         "barcode": "12345678",
         "own": True,
         "revision": 1,
+        "deleted": False,
     }
     newer = client.put(
         url, headers=headers, json=own_food(revision=2, name_en="Hummus")
@@ -124,6 +131,56 @@ def test_catalog_and_other_trainees_ids_cannot_be_replaced(
     )
     assert catalog_row() == catalog_before
     assert catalog_before["revision"] == 0
+
+
+def test_delete_keeps_an_own_food_and_can_be_repeated(client, auth_headers):
+    headers = auth_headers()
+    url = f"/me/foods/{uuid7()}"
+    created = client.put(url, headers=headers, json=own_food())
+    assert created.status_code == 201
+
+    for _ in range(2):
+        deleted = client.delete(url, headers=headers)
+        assert deleted.status_code == 204
+        assert deleted.content == b""
+
+    stored = client.put(url, headers=headers, json=own_food())
+    assert stored.status_code == 200
+    assert stored.json() == {**created.json(), "deleted": True}
+
+
+def test_delete_unknown_food_returns_404(client, auth_headers):
+    response = client.delete(f"/me/foods/{uuid7()}", headers=auth_headers())
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Food not found"}
+
+
+def test_cannot_delete_catalog_or_another_trainees_food(
+    client, auth_headers, catalog_food
+):
+    owner, other = auth_headers(), auth_headers()
+    own_id = str(uuid7())
+    url = f"/me/foods/{own_id}"
+    assert client.put(url, headers=owner, json=own_food()).status_code == 201
+
+    for food_id in (catalog_food, own_id):
+        response = client.delete(f"/me/foods/{food_id}", headers=other)
+        assert response.status_code == 409
+        assert response.json() == {"detail": "Food ID is not owned"}
+
+    assert client.put(url, headers=owner, json=own_food()).json()["deleted"] is False
+
+
+def test_database_rejects_a_deleted_catalog_food(engine, catalog_food):
+    with (
+        pytest.raises(IntegrityError, match="foods_deleted_own"),
+        engine.begin() as connection,
+    ):
+        connection.execute(
+            text("UPDATE foods SET deleted = true WHERE id = :id"),
+            {"id": catalog_food},
+        )
 
 
 @pytest.mark.parametrize(

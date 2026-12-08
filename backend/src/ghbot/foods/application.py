@@ -16,6 +16,7 @@ from sqlalchemy import (
     or_,
     select,
     text,
+    update,
 )
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +24,10 @@ from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.sql.elements import ColumnElement
 
 from ghbot.foods.models import Food
+
+
+class FoodNotFound(Exception):
+    """No food has the requested ID."""
 
 
 class FoodOfAnotherUser(Exception):
@@ -89,6 +94,34 @@ async def put_own_food(
     return answer, False
 
 
+async def delete_own_food(session: AsyncSession, user_id: UUID, food_id: UUID) -> None:
+    """Mark an owned food deleted and record its write time (decision 31).
+
+    An already deleted food is unchanged. Raise FoodNotFound when the ID is
+    missing, or FoodOfAnotherUser when it belongs to the catalog or another trainee.
+    """
+    statement = (
+        update(Food)
+        .where(Food.id == food_id, Food.owner_id == user_id, Food.deleted.is_(False))
+        .values(deleted=True, updated_at=func.clock_timestamp())
+        .returning(Food.id)
+    )
+    if await session.scalar(statement) is None:
+        stored = (
+            await session.execute(
+                select(Food.owner_id, Food.deleted).where(Food.id == food_id)
+            )
+        ).one_or_none()
+        if stored is None:
+            raise FoodNotFound
+        if stored.owner_id != user_id:
+            raise FoodOfAnotherUser
+        if stored.deleted:
+            return
+        await session.scalar(statement)
+    await session.commit()
+
+
 async def changed_foods(
     session: AsyncSession,
     user_id: UUID,
@@ -137,6 +170,7 @@ _SENT_COLUMNS = (
     Food.barcode,
     Food.owner_id.is_not(None).label("own"),
     Food.revision,
+    Food.deleted,
 )
 """A food's fields as the API sends them, with the rounding of decision 30."""
 

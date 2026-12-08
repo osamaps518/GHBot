@@ -91,6 +91,7 @@ class FoodResponse(BaseModel):
     barcode: str | None
     own: bool
     revision: int
+    deleted: bool
 
     @field_validator("units")
     @classmethod
