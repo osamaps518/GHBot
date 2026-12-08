@@ -146,6 +146,26 @@ def _sent_foods(user_id: UUID) -> Select[tuple[object, ...]]:
     return visible_foods(user_id).with_only_columns(*_SENT_COLUMNS)
 
 
+def barcode_twins(code: str) -> list[str]:
+    """Return the code and its UPC-A or EAN-13 equivalent, if any."""
+    if len(code) == 12:
+        return [code, "0" + code]
+    if len(code) == 13 and code.startswith("0"):
+        return [code, code[1:]]
+    return [code]
+
+
+async def find_by_barcode(
+    session: AsyncSession, user_id: UUID, code: str
+) -> dict[str, object] | None:
+    """Return a visible food matching the barcode, or None."""
+    statement = (
+        _sent_foods(user_id).where(Food.barcode.in_(barcode_twins(code))).limit(1)
+    )
+    row = (await session.execute(statement)).mappings().first()
+    return dict(row) if row is not None else None
+
+
 async def search_foods(
     session: AsyncSession, user_id: UUID, query: str
 ) -> list[dict[str, object]]:
