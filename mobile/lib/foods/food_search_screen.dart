@@ -64,8 +64,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   Timer? _waitForTyping;
   _Results? _results;
 
-  /// Set while the last amount of a chosen food is looked up, so a second
-  /// tap can't choose a food as well.
+  /// Set while the last amount of a chosen food is looked up, or a change
+  /// form is opened, so a second tap can't choose a food or open a form as
+  /// well.
   var _choosing = false;
 
   /// Each change of the text takes a number. Only the answer for the latest
@@ -193,18 +194,25 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     if (food != null && mounted) await _choose(food);
   }
 
-  /// Opens the change form of the own food [food]. A food the server sent
-  /// may not be on the phone yet, so it is stored first.
+  /// Opens the change form of the own food [food], once, and not while a
+  /// food is being chosen. A food the server sent may not be on the phone
+  /// yet, so it is stored first.
   Future<void> _edit(Food food) async {
-    await widget.database.storeFood(food);
-    if (!mounted) return;
-    await Navigator.push<Food>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            OwnFoodFormScreen(database: widget.database, food: food),
-      ),
-    );
+    if (_choosing) return;
+    _choosing = true;
+    try {
+      await widget.database.storeFood(food);
+      if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
+      await Navigator.push<Food>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              OwnFoodFormScreen(database: widget.database, food: food),
+        ),
+      );
+    } finally {
+      _choosing = false;
+    }
   }
 
   /// Opens the form, starting with the text typed now as the name, and
