@@ -6,7 +6,9 @@ from fastapi import APIRouter, HTTPException, Path, Query, Response
 from ghbot.auth import CurrentUser
 from ghbot.database import SessionDependency
 from ghbot.foods.application import (
+    FoodNotFound,
     FoodOfAnotherUser,
+    delete_own_food,
     find_by_barcode,
     put_own_food,
     search_foods,
@@ -56,3 +58,16 @@ async def put_food(
     if created:
         response.status_code = 201
     return stored
+
+
+@router.delete("/me/foods/{id}", status_code=204)
+async def delete_food(
+    id: UUID, user: CurrentUser, session: SessionDependency
+) -> Response:
+    try:
+        await delete_own_food(session, user.id, id)
+    except FoodNotFound:
+        raise HTTPException(status_code=404, detail="Food not found") from None
+    except FoodOfAnotherUser:
+        raise HTTPException(status_code=409, detail="Food ID is not owned") from None
+    return Response(status_code=204)

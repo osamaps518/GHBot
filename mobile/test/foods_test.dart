@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ghbot/auth/auth_session.dart';
 import 'package:ghbot/core/api_client.dart';
 import 'package:ghbot/core/database.dart';
+import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 import 'package:ghbot/foods/foods_api.dart';
@@ -32,6 +33,7 @@ Map<String, Object?> _milkJson({
   'density': density,
   'barcode': null,
   'own': false,
+  'deleted': false,
   'revision': 0,
 };
 
@@ -69,6 +71,7 @@ void main() {
       'density': null,
       'barcode': null,
       'own': false,
+      'deleted': false,
       'revision': 0,
     });
 
@@ -107,6 +110,7 @@ void main() {
             'density': null,
             'barcode': null,
             'own': false,
+            'deleted': false,
             'revision': 0,
           },
         ]),
@@ -125,27 +129,37 @@ void main() {
     expect(foods.single.name('ar'), 'أرز أبيض مطبوخ');
   });
 
+  final maamoulJson = {
+    'id': 'maamoul',
+    'name_ar': 'معمول بالتمر',
+    'name_en': null,
+    'calories': 442.0,
+    'protein': 5.6,
+    'carbs': 64.0,
+    'fat': 18.2,
+    'units': <String, Object?>{},
+    'density': null,
+    'barcode': '6251003451205',
+    'own': true,
+    'deleted': false,
+    'revision': 3,
+  };
+
   test("an own food from the API is the server's copy, confirmed at its "
       'revision', () {
-    final food = Food.fromJson({
-      'id': 'maamoul',
-      'name_ar': 'معمول بالتمر',
-      'name_en': null,
-      'calories': 442.0,
-      'protein': 5.6,
-      'carbs': 64.0,
-      'fat': 18.2,
-      'units': <String, Object?>{},
-      'density': null,
-      'barcode': '6251003451205',
-      'own': true,
-      'revision': 3,
-    });
+    final food = Food.fromJson(maamoulJson);
 
     expect(
       [food.own, food.barcode, food.revision, food.sentRevision, food.refused],
       [true, '6251003451205', 3, 3, false],
     );
+    expect(food.deleted, isFalse);
+  });
+
+  test('an own food the server says is deleted is deleted on the phone', () {
+    final food = Food.fromJson({...maamoulJson, 'deleted': true});
+
+    expect(food.deleted, isTrue);
   });
 
   group('storing a food from the server', () {
@@ -166,6 +180,7 @@ void main() {
       int? sentRevision,
       int calories = 0,
       bool refused = false,
+      bool deleted = false,
     }) => Food(
       id: 'maamoul',
       nameAr: 'معمول بالتمر',
@@ -175,6 +190,7 @@ void main() {
       revision: revision,
       sentRevision: sentRevision ?? revision,
       refused: refused,
+      deleted: deleted,
     );
 
     Future<Food> stored() async =>
@@ -194,6 +210,73 @@ void main() {
         expect([food.refused, food.per100g.calories], [refused, 0]);
       });
     }
+
+    test('keeps whether the server says the own food is deleted', () async {
+      await database.storeFood(maamoul(revision: 3, deleted: true));
+
+      expect((await stored()).deleted, isTrue);
+    });
+
+    for (final refused in [false, true]) {
+      test("a deleted copy replaces an own food with a change the server "
+          "hasn't confirmed, ${refused ? '' : 'not '}refused: the delete "
+          'wins', () async {
+        await database.storeFood(
+          maamoul(revision: 2, sentRevision: 1, refused: refused),
+        );
+
+        await database.storeFood(maamoul(revision: 1, deleted: true));
+
+        final food = await stored();
+        expect([food.deleted, food.revision, food.refused], [true, 1, false]);
+      });
+    }
+
+    test('a stale copy logged from an open screen cannot undo a delete or '
+        'add an entry, and the entries before it stay to be sent', () async {
+      await database.storeFood(maamoul(revision: 1));
+      Future<bool> log() => database.logEntry(
+        food: maamoul(revision: 1, calories: 4420),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: const EntryAmount.grams(500),
+        diaryDay: '2026-11-23',
+        loggedAt: DateTime.utc(2026, 11, 23, 10),
+      );
+      expect(await log(), true);
+      await database.deleteOwnFood('maamoul');
+      await database.customStatement('UPDATE foods SET sent_revision = 2');
+
+      expect(await log(), false);
+
+      final food = await stored();
+      expect(
+        [food.deleted, food.revision, food.per100g.calories],
+        [true, 2, 0],
+      );
+      expect(await database.entriesToSend(), hasLength(1));
+    });
+
+    test('a stale copy never replaces a newer confirmed own food or lowers '
+        'its acknowledgement, and an entry logged from it takes the stored '
+        'values', () async {
+      await database.storeFood(maamoul(revision: 2, calories: 4420));
+
+      await database.logEntry(
+        food: maamoul(revision: 1, sentRevision: 0, calories: 1000),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: const EntryAmount.grams(500),
+        diaryDay: '2026-11-23',
+        loggedAt: DateTime.utc(2026, 11, 23, 10),
+      );
+
+      final food = await stored();
+      expect(
+        [food.revision, food.sentRevision, food.per100g.calories],
+        [2, 2, 4420],
+      );
+      final entry = (await database.unsentEntries()).single;
+      expect(entry.per100g.calories, 4420);
+    });
 
     test('replaces a confirmed own food', () async {
       await database.storeFood(maamoul(revision: 1));

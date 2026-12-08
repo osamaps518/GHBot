@@ -69,6 +69,17 @@ def entry_at_grams(food, grams):
     }
 
 
+def create_own_food(client, headers):
+    food_id = str(uuid7())
+    response = client.put(
+        f"/me/foods/{food_id}",
+        headers=headers,
+        json={"name_en": "Home rice", "revision": 1, **entry(food_id)["per_100g"]},
+    )
+    assert response.status_code == 201
+    return response.json()
+
+
 def test_full_pull_returns_owned_entries_and_used_food(client, auth_headers, food):
     headers = auth_headers()
     item_id = str(uuid7())
@@ -99,9 +110,35 @@ def test_full_pull_returns_owned_entries_and_used_food(client, auth_headers, foo
             "barcode": None,
             "own": False,
             "revision": 0,
+            "deleted": False,
         }
     ]
     assert response.json()["next_marker"].endswith("Z")
+
+
+def test_pull_returns_an_own_food_deleted_since_the_marker(
+    client, auth_headers, engine
+):
+    headers = auth_headers()
+    created = create_own_food(client, headers)
+    food_id = created["id"]
+    pull_url = "/me/food-log/changes"
+    with engine.begin() as connection:
+        connection.execute(
+            text("UPDATE foods SET updated_at = :old WHERE id = :id"),
+            {"old": datetime.now(UTC) - timedelta(minutes=2), "id": food_id},
+        )
+    marker = client.get(pull_url, headers=headers).json()["next_marker"]
+    assert (
+        client.get(pull_url, headers=headers, params={"since": marker}).json()["foods"]
+        == []
+    )
+    assert client.delete(f"/me/foods/{food_id}", headers=headers).status_code == 204
+
+    changed = client.get(pull_url, headers=headers, params={"since": marker})
+
+    assert changed.status_code == 200
+    assert changed.json()["foods"] == [{**created, "deleted": True}]
 
 
 def test_pull_returns_deleted_entry_and_excludes_other_trainee(
@@ -276,6 +313,31 @@ def test_pull_never_returns_other_trainees_own_foods(client, auth_headers, engin
                 text("DELETE FROM foods WHERE id IN (:mine, :other)"),
                 {"mine": mine_food, "other": other_food},
             )
+
+
+def test_only_the_owner_can_sync_entries_for_a_deleted_food(client, auth_headers):
+    owner, other = auth_headers(), auth_headers()
+    food_id = create_own_food(client, owner)["id"]
+    assert client.delete(f"/me/foods/{food_id}", headers=owner).status_code == 204
+
+    accepted = client.put(
+        f"/me/food-log/entries/{uuid7()}", headers=owner, json=entry(food_id)
+    )
+    refused = client.put(
+        f"/me/food-log/entries/{uuid7()}", headers=other, json=entry(food_id)
+    )
+
+    assert accepted.status_code == 201
+    assert accepted.json()["food_id"] == food_id
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == [
+        {
+            "type": "food_not_visible",
+            "loc": ["body", "food_id"],
+            "msg": "Food is not visible",
+            "input": food_id,
+        }
+    ]
 
 
 def test_put_creates_entry_and_repeat_returns_same_row(client, auth_headers, food):

@@ -560,6 +560,30 @@ abstract class AppLocalizations {
   /// **'طعام جديد'**
   String get newFood;
 
+  /// Title of the form for changing an own food.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الطعام'**
+  String get editFood;
+
+  /// Note on the change form: entries logged before keep the values they were logged with.
+  ///
+  /// In ar, this message translates to:
+  /// **'ما سجّلته من قبل بهذا الطعام يبقى بقيمه القديمة.'**
+  String get changeKeepsEntries;
+
+  /// Body of the dialog that asks before deleting an own food.
+  ///
+  /// In ar, this message translates to:
+  /// **'لن يظهر هذا الطعام في البحث ولا عند مسح الباركود. ما سجّلته منه من قبل يبقى في يومياتك كما هو. لا يمكن التراجع عن الحذف.'**
+  String get deleteFoodBody;
+
+  /// Tooltip of the edit icon of an own food, on its row in search and on the amount step, which opens its change form.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل'**
+  String get changeFoodTooltip;
+
   /// No description provided for @nameInArabic.
   ///
   /// In ar, this message translates to:
@@ -962,17 +986,17 @@ abstract class AppLocalizations {
   /// **'حفظ'**
   String get save;
 
-  /// Deletes an entry, after the confirmation dialog.
+  /// Deletes an entry or an own food, after the confirmation dialog.
   ///
   /// In ar, this message translates to:
   /// **'حذف'**
   String get delete;
 
-  /// No description provided for @deleteEntryTitle.
+  /// Title of the dialog that asks before deleting an entry or an own food.
   ///
   /// In ar, this message translates to:
   /// **'حذف {food}؟'**
-  String deleteEntryTitle(String food);
+  String deleteConfirmationTitle(String food);
 
   /// No description provided for @deleteEntryBody.
   ///

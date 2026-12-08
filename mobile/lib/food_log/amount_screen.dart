@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/database.dart';
 import '../core/theme.dart';
 import '../foods/food.dart';
+import '../foods/own_food_form_screen.dart';
 import '../l10n/app_localizations.dart';
 import 'amount_input.dart';
 import 'entry.dart';
@@ -12,7 +15,9 @@ import 'meal.dart';
 /// and the meal. Adding saves
 /// the entry on the phone, on [diaryDay], and closes with `true`, unless Back
 /// closed the step while it saved: then another screen is on top and stays
-/// open.
+/// open. An own food has an edit icon in the bar: it opens the change form,
+/// and the step goes on with the food as the phone stores it, or closes with
+/// nothing once the food is deleted, there or by a pull (decision 31).
 class AmountScreen extends StatefulWidget {
   const AmountScreen({
     super.key,
@@ -48,34 +53,86 @@ class _AmountScreenState extends State<AmountScreen> {
     food: widget.food,
     start: widget.start,
   );
+  late var _food = widget.food;
   late var _meal = widget.meal;
 
   /// Set once Add was tapped with an amount the server would refuse.
   var _showError = false;
   var _saving = false;
+  var _editing = false;
+
+  StreamSubscription<void>? _foodSaved;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.food.own) {
+      _foodSaved = widget.database.ownFoodSaved.listen((_) => _reloadFood());
+    }
+  }
 
   @override
   void dispose() {
+    unawaited(_foodSaved?.cancel());
     _input.dispose();
     super.dispose();
   }
 
+  /// Takes the phone's row of the food as the one shown and logged, after
+  /// any change to an own food, so a change saved after the form was left
+  /// shows too. The typed amount stays.
+  Future<void> _reloadFood() async {
+    final stored = await widget.database.storedFood(_food.id);
+    if (mounted && stored != null && !stored.deleted) {
+      setState(() => _food = stored);
+    }
+  }
+
+  /// Opens the change form of the food, once, and not while Add saves. The
+  /// food is stored first: the form changes the phone's row, which a food
+  /// from the server may not have yet. A food deleted there closes this
+  /// step, not a screen above it.
+  Future<void> _edit() async {
+    if (_saving || _editing) return;
+    setState(() => _editing = true);
+    try {
+      await widget.database.storeFood(_food);
+      if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
+      final changed = await Navigator.push<Food>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              OwnFoodFormScreen(database: widget.database, food: _food),
+        ),
+      );
+      if (changed == null || !mounted) return;
+      if (changed.deleted) {
+        Navigator.of(context).removeRoute(ModalRoute.of(context)!);
+      } else {
+        setState(() => _food = changed);
+      }
+    } finally {
+      if (mounted) setState(() => _editing = false);
+    }
+  }
+
   Future<void> _log() async {
+    if (_saving || _editing) return;
     final amount = _input.amount;
     if (amount == null) {
       setState(() => _showError = true);
       return;
     }
     setState(() => _saving = true);
-    await widget.database.logEntry(
-      food: widget.food,
+    final logged = await widget.database.logEntry(
+      food: _food,
       meal: _meal,
       amount: amount,
       diaryDay: widget.diaryDay,
       loggedAt: DateTime.now(),
     );
     if (mounted && ModalRoute.of(context)!.isCurrent) {
-      Navigator.pop(context, true);
+      Navigator.pop(context, logged ? true : null);
     }
   }
 
@@ -86,7 +143,15 @@ class _AmountScreenState extends State<AmountScreen> {
     final l10n = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: FoodHeading(food: widget.food, per100g: widget.food.per100g),
+        title: FoodHeading(food: _food, per100g: _food.per100g),
+        actions: [
+          if (_food.own)
+            IconButton(
+              tooltip: l10n.changeFoodTooltip,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: _saving || _editing ? null : _edit,
+            ),
+        ],
       ),
       body: SafeArea(
         child: Column(
@@ -107,10 +172,7 @@ class _AmountScreenState extends State<AmountScreen> {
                       ),
                       const SizedBox(height: 18),
                       TotalsPreview(
-                        totals: entryTotals(
-                          widget.food.per100g,
-                          amount?.grams ?? 0,
-                        ),
+                        totals: entryTotals(_food.per100g, amount?.grams ?? 0),
                       ),
                       const SizedBox(height: 18),
                       _MealPicker(
@@ -128,7 +190,7 @@ class _AmountScreenState extends State<AmountScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: _saving ? null : _log,
+                  onPressed: _saving || _editing ? null : _log,
                   child: Text(l10n.logButton(_meal.label(l10n))),
                 ),
               ),

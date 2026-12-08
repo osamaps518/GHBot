@@ -29,7 +29,9 @@ typedef _Results = ({
 /// stay until the next ones arrive. Below the results, or in place of them,
 /// "Add your food" opens the form for an own food; once saved, it is the
 /// food chosen, at 100 g. The scan button at the end of the field opens the
-/// barcode scanner; the food it finds is chosen like a tapped result.
+/// barcode scanner; the food it finds is chosen like a tapped result. An own
+/// food's row has an edit icon that opens its change form; the search runs
+/// again after any own food is saved, changed or deleted.
 class FoodSearchScreen extends StatefulWidget {
   const FoodSearchScreen({
     super.key,
@@ -58,11 +60,14 @@ class FoodSearchScreen extends StatefulWidget {
 class _FoodSearchScreenState extends State<FoodSearchScreen> {
   final _text = TextEditingController();
   late final _recentFoods = widget.database.watchRecentFoods();
+  late final StreamSubscription<void> _ownFoodSaved;
+  late final StreamSubscription<Set<String>> _deleted;
   Timer? _waitForTyping;
   _Results? _results;
 
-  /// Set while the last amount of a chosen food is looked up, so a second
-  /// tap can't choose a food as well.
+  /// Set while the last amount of a chosen food is looked up, or a change
+  /// form is opened, so a second tap can't choose a food or open a form as
+  /// well.
   var _choosing = false;
 
   /// Each change of the text takes a number. Only the answer for the latest
@@ -70,7 +75,41 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   int _latest = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _ownFoodSaved = widget.database.ownFoodSaved.listen((_) {
+      final query = _text.text.trim();
+      if (query.isEmpty) return;
+      _waitForTyping?.cancel();
+      _search(query, ++_latest);
+    });
+    _deleted = widget.database.watchDeletedFoodIds().listen(_dropDeleted);
+  }
+
+  /// Removes the foods deleted on the phone, [deleted], from the results
+  /// shown, without a new search.
+  void _dropDeleted(Set<String> deleted) {
+    final results = _results;
+    if (results == null || !results.foods.any((f) => deleted.contains(f.id))) {
+      return;
+    }
+    setState(
+      () => _results = (
+        query: results.query,
+        foods: [
+          for (final food in results.foods)
+            if (!deleted.contains(food.id)) food,
+        ],
+        offline: results.offline,
+        failed: results.failed,
+      ),
+    );
+  }
+
+  @override
   void dispose() {
+    unawaited(_deleted.cancel());
+    unawaited(_ownFoodSaved.cancel());
     _waitForTyping?.cancel();
     _text.dispose();
     super.dispose();
@@ -96,9 +135,15 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     var failed = false;
     var foods = const <Food>[];
     try {
+      final found = await widget.foodsApi.search(query);
       foods = _withWaitingOwnFoods(
-        await widget.foodsApi.search(query),
+        found,
         await widget.database.searchStoredFoods(query),
+        await widget.database.storedFoods([
+          for (final food in found)
+            if (food.own) food.id,
+        ]),
+        await widget.database.deletedFoodIds(),
       );
     } on ConnectionFailure {
       offline = true;
@@ -120,17 +165,37 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   /// The server's [found] foods, after the matching [stored] own foods with a
   /// change the server hasn't confirmed, refused or not: the server doesn't
   /// have that change, or the food at all. The phone's copy replaces the
-  /// server's, and own foods stay first.
-  List<Food> _withWaitingOwnFoods(List<Food> found, List<Food> stored) {
+  /// server's, and own foods stay first. A found own food the phone [known]
+  /// has at a newer revision is dropped, matching the query or not: the
+  /// phone's copy shows only if it matches, as a stored one. A food the
+  /// phone has deleted is dropped from both: the server may not have the
+  /// delete yet, and a delete may land between the reads (decision 31).
+  List<Food> _withWaitingOwnFoods(
+    List<Food> found,
+    List<Food> stored,
+    List<Food> known,
+    Set<String> deleted,
+  ) {
+    final newerOnPhone = {
+      for (final food in found)
+        for (final local in known)
+          if (local.id == food.id && local.revision > food.revision) food.id,
+    };
     final waiting = [
       for (final food in stored)
-        if (food.revision > food.sentRevision) food,
+        if ((food.revision > food.sentRevision ||
+                newerOnPhone.contains(food.id)) &&
+            !deleted.contains(food.id))
+          food,
     ];
     final waitingIds = {for (final food in waiting) food.id};
     return [
       ...waiting,
       for (final food in found)
-        if (!waitingIds.contains(food.id)) food,
+        if (!waitingIds.contains(food.id) &&
+            !newerOnPhone.contains(food.id) &&
+            !deleted.contains(food.id))
+          food,
     ];
   }
 
@@ -170,6 +235,27 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       ),
     );
     if (food != null && mounted) await _choose(food);
+  }
+
+  /// Opens the change form of the own food [food], once, and not while a
+  /// food is being chosen. A food the server sent may not be on the phone
+  /// yet, so it is stored first.
+  Future<void> _edit(Food food) async {
+    if (_choosing) return;
+    _choosing = true;
+    try {
+      await widget.database.storeFood(food);
+      if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
+      await Navigator.push<Food>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              OwnFoodFormScreen(database: widget.database, food: food),
+        ),
+      );
+    } finally {
+      _choosing = false;
+    }
   }
 
   /// Opens the form, starting with the text typed now as the name, and
@@ -215,6 +301,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
             _RecentFoods(
               foods: _recentFoods,
               onChosen: (food, amount) => _choose(food, recentAmount: amount),
+              onEdit: _edit,
             )
           else if (results == null)
             const Padding(
@@ -226,7 +313,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
           else if (results.foods.isEmpty)
             _NoResults(query: results.query, onAdd: _addOwnFood)
           else ...[
-            _FoundFoods(foods: results.foods, onChosen: _choose),
+            _FoundFoods(foods: results.foods, onChosen: _choose, onEdit: _edit),
             _AddBelowResults(onAdd: _addOwnFood),
           ],
         ],
@@ -285,10 +372,15 @@ class _SearchField extends StatelessWidget {
 /// The foods logged most recently, each with the amount it was last logged
 /// with. Nothing shows before the first entry.
 class _RecentFoods extends StatelessWidget {
-  const _RecentFoods({required this.foods, required this.onChosen});
+  const _RecentFoods({
+    required this.foods,
+    required this.onChosen,
+    required this.onEdit,
+  });
 
   final Stream<List<({Food food, EntryAmount amount, int calories})>> foods;
   final void Function(Food food, EntryAmount amount) onChosen;
+  final void Function(Food food) onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -317,6 +409,7 @@ class _RecentFoods extends StatelessWidget {
                     detail: '${formatTenths(amount.grams)} ${l10n.gramsUnit}',
                     calories: calories,
                     onTap: () => onChosen(food, amount),
+                    onEdit: onEdit,
                   ),
               ],
             ),
@@ -329,10 +422,15 @@ class _RecentFoods extends StatelessWidget {
 
 /// The search results, with their calories per 100 g.
 class _FoundFoods extends StatelessWidget {
-  const _FoundFoods({required this.foods, required this.onChosen});
+  const _FoundFoods({
+    required this.foods,
+    required this.onChosen,
+    required this.onEdit,
+  });
 
   final List<Food> foods;
   final void Function(Food food) onChosen;
+  final void Function(Food food) onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -345,6 +443,7 @@ class _FoundFoods extends StatelessWidget {
             detail: l10n.per100g,
             calories: food.per100g.calories,
             onTap: () => onChosen(food),
+            onEdit: onEdit,
           ),
       ],
     );
@@ -369,20 +468,23 @@ class _FoodList extends StatelessWidget {
 }
 
 /// A food's name, a detail line, and calories in tenths. The trainee's own
-/// food has a badge by its name, and one the server refused is tinted, as
-/// in the diary.
+/// food has a badge by its name and an edit icon by the calories, which
+/// calls [onEdit] with the food; one the server refused is tinted, as in the
+/// diary.
 class _FoodTile extends StatelessWidget {
   const _FoodTile({
     required this.food,
     required this.detail,
     required this.calories,
     required this.onTap,
+    required this.onEdit,
   });
 
   final Food food;
   final String detail;
   final int calories;
   final VoidCallback onTap;
+  final void Function(Food food) onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -408,17 +510,28 @@ class _FoodTile extends StatelessWidget {
             )
           : name,
       subtitle: Text(detail),
-      trailing: Text.rich(
-        TextSpan(
-          text: '${roundTenths(calories)}',
-          style: theme.textTheme.titleSmall,
-          children: [
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text.rich(
             TextSpan(
-              text: ' ${l10n.caloriesUnit}',
-              style: theme.textTheme.bodySmall!.copyWith(color: muted),
+              text: '${roundTenths(calories)}',
+              style: theme.textTheme.titleSmall,
+              children: [
+                TextSpan(
+                  text: ' ${l10n.caloriesUnit}',
+                  style: theme.textTheme.bodySmall!.copyWith(color: muted),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          if (food.own)
+            IconButton(
+              tooltip: l10n.changeFoodTooltip,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => onEdit(food),
+            ),
+        ],
       ),
       onTap: onTap,
     );

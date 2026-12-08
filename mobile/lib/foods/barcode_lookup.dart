@@ -28,7 +28,9 @@ final class BarcodeLookupFailed extends BarcodeLookup {
 
 /// Looks for the food with barcode [code]: first among the foods on the
 /// phone, and only if none has it, on the server, so a food on the phone
-/// never costs a call, even online (decision 40).
+/// never costs a call, even online (decision 40). A food the server finds
+/// that the phone has deleted counts as not found: the server may not have
+/// the delete yet (decision 31).
 Future<BarcodeLookup> lookUpBarcode(
   String code, {
   required AppDatabase database,
@@ -38,7 +40,10 @@ Future<BarcodeLookup> lookUpBarcode(
   if (stored != null) return BarcodeFound(stored);
   try {
     final food = await foodsApi.findByBarcode(code);
-    return food == null ? const BarcodeNotFound() : BarcodeFound(food);
+    if (food == null || (await database.deletedFoodIds()).contains(food.id)) {
+      return const BarcodeNotFound();
+    }
+    return BarcodeFound(food);
   } on ApiFailure {
     return const BarcodeLookupFailed();
   }
