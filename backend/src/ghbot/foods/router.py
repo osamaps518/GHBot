@@ -31,7 +31,10 @@ async def get_food_by_barcode(
     user: CurrentUser,
     session: SessionDependency,
 ) -> dict[str, object]:
-    """Return the visible food matching the barcode, or raise 404."""
+    """Return the newest matching own food before a catalog match (decision 40).
+
+    Raise 404 when no visible food matches.
+    """
     food = await find_by_barcode(session, user.id, code)
     if food is None:
         raise HTTPException(status_code=404, detail="Food not found")

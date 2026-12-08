@@ -15,12 +15,19 @@ def engine():
 
 
 @pytest.fixture
-def food_rows(engine):
+def food_ids(engine):
     ids = []
+    yield ids
 
+    with engine.begin() as connection:
+        connection.execute(text("DELETE FROM foods WHERE id = ANY(:ids)"), {"ids": ids})
+
+
+@pytest.fixture
+def food_rows(engine, food_ids):
     def add(name_ar, barcode, name_en=None, **values):
         food_id = uuid7()
-        ids.append(food_id)
+        food_ids.append(food_id)
         with engine.begin() as connection:
             connection.execute(
                 text("""
@@ -49,10 +56,30 @@ def food_rows(engine):
             )
         return str(food_id)
 
-    yield add
+    return add
 
-    with engine.begin() as connection:
-        connection.execute(text("DELETE FROM foods WHERE id = ANY(:ids)"), {"ids": ids})
+
+@pytest.fixture
+def own_food_rows(client, food_ids):
+    def add(headers, food_id, barcode):
+        food_ids.append(food_id)
+        response = client.put(
+            f"/me/foods/{food_id}",
+            headers=headers,
+            json={
+                "revision": 1,
+                "name_ar": "حمص بيتي",
+                "calories": 170,
+                "protein": 8,
+                "carbs": 15,
+                "fat": 9,
+                "barcode": barcode,
+            },
+        )
+        assert response.status_code == 201
+        return response.json()
+
+    return add
 
 
 def test_barcode_finds_a_catalog_food(client, auth_headers, food_rows):
@@ -114,3 +141,36 @@ def test_barcode_must_be_8_to_14_digits(client, auth_headers, code):
 
 def test_barcode_requires_sign_in(client):
     assert client.get("/foods/barcode/2999000000017").status_code == 401
+
+
+def test_barcode_prefers_own_food_then_the_newest(
+    client, auth_headers, food_rows, own_food_rows
+):
+    code = "299900000005"
+    headers = auth_headers()
+    older_id = uuid7()
+    newer_id = uuid7()
+    food_rows("حمص معلب", code)
+    own_food_rows(headers, older_id, code)
+    newest = own_food_rows(headers, newer_id, code)
+
+    response = client.get(f"/foods/barcode/{code}", headers=headers)
+
+    assert response.status_code == 200
+    assert response.json() == newest
+
+
+def test_barcode_never_finds_another_trainees_food(
+    client, auth_headers, food_rows, own_food_rows
+):
+    code = "299900000006"
+    alice, bob = auth_headers(), auth_headers()
+    own_food_rows(bob, uuid7(), code)
+
+    assert client.get(f"/foods/barcode/{code}", headers=alice).status_code == 404
+
+    catalog_id = food_rows("حمص معلب", code)
+    response = client.get(f"/foods/barcode/{code}", headers=alice)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == catalog_id

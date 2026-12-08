@@ -158,9 +158,12 @@ def barcode_twins(code: str) -> list[str]:
 async def find_by_barcode(
     session: AsyncSession, user_id: UUID, code: str
 ) -> dict[str, object] | None:
-    """Return a visible food matching the barcode, or None."""
+    """Return a visible barcode match, preferring own foods and then the largest ID."""
     statement = (
-        _sent_foods(user_id).where(Food.barcode.in_(barcode_twins(code))).limit(1)
+        _sent_foods(user_id)
+        .where(Food.barcode.in_(barcode_twins(code)))
+        .order_by(desc(Food.owner_id.is_not(None)), desc(Food.id))
+        .limit(1)
     )
     row = (await session.execute(statement)).mappings().first()
     return dict(row) if row is not None else None
