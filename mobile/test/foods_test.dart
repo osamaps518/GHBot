@@ -267,6 +267,28 @@ void main() {
       expect(await database.entriesToSend(), hasLength(1));
     });
 
+    test('a stale live copy never replaces a newer confirmed own food or '
+        'lowers its acknowledgement, and an entry logged from it keeps the '
+        "copy's values", () async {
+      await database.storeFood(maamoul(revision: 2, calories: 4420));
+
+      await database.logEntry(
+        food: maamoul(revision: 1, sentRevision: 0, calories: 1000),
+        meal: const DiaryMeal(Meal.lunch),
+        amount: const EntryAmount.grams(500),
+        diaryDay: '2026-11-23',
+        loggedAt: DateTime.utc(2026, 11, 23, 10),
+      );
+
+      final food = await stored();
+      expect(
+        [food.revision, food.sentRevision, food.per100g.calories],
+        [2, 2, 4420],
+      );
+      final entry = (await database.unsentEntries()).single;
+      expect(entry.per100g.calories, 1000);
+    });
+
     test('replaces a confirmed own food', () async {
       await database.storeFood(maamoul(revision: 1));
 
