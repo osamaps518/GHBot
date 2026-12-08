@@ -1192,7 +1192,7 @@ void main() {
     /// `METHOD /path`.
     List<String> calls() => [
       for (final request in backend.requests)
-        if (request.url.path != '/dev/token')
+        if (!['/dev/token', '/me'].contains(request.url.path))
           '${request.method} ${request.url.path}',
     ];
 
@@ -1320,6 +1320,115 @@ void main() {
 
       expect(calls(), ['DELETE /me/foods/${food.id}']);
       expect(await database.unsentOwnFoodDeletes(), hasLength(1));
+    });
+
+    /// Makes maamoul, logs it and deletes it, all before any call.
+    Future<({Food food, String entryId})> makeLogAndDelete() async {
+      final food = await addMaamoul();
+      final entryId = await logFood(food);
+      await database.deleteOwnFood(food.id);
+      return (food: food, entryId: entryId);
+    }
+
+    test('a food made, logged and deleted offline arrives with its entry: '
+        'the food at its first revision, the entry, then the delete', () async {
+      final (:food, :entryId) = await makeLogAndDelete();
+
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/foods/${food.id}',
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${food.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(backend.ownFoods[food.id], {
+        ...maamoulJson(food.id),
+        'deleted': true,
+      });
+      expect(backend.entries[entryId], containsPair('food_id', food.id));
+      final stored = await database.select(database.foodTable).getSingle();
+      expect(stored.deleted, isTrue);
+      expect(stored.sentRevision, stored.revision);
+      expect(await database.unsentEntries(), isEmpty);
+    });
+
+    test('the same when the app restarts after the food and the entry were '
+        'sent and the delete failed: the next run only sends the delete, '
+        'then pulls', () async {
+      final storage = PhoneStorage();
+      await database.close();
+      database = storage.open(userIdFor('alice'));
+      runner = SyncRunner(
+        session: session,
+        userId: userIdFor('alice'),
+        database: database,
+      );
+      final (:food, :entryId) = await makeLogAndDelete();
+      backend.intercept = (request) =>
+          request.method == 'DELETE' ? http.Response('{}', 500) : null;
+      await runner.run();
+      expect(backend.ownFoods[food.id], containsPair('deleted', false));
+      await database.close();
+
+      database = storage.open(userIdFor('alice'));
+      addTearDown(database.close);
+      runner = SyncRunner(
+        session: session,
+        userId: userIdFor('alice'),
+        database: database,
+      );
+      backend.intercept = null;
+      backend.requests.clear();
+      await runner.run();
+
+      expect(calls(), [
+        'DELETE /me/foods/${food.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(backend.ownFoods[food.id], containsPair('deleted', true));
+      expect(await database.unsentOwnFoodDeletes(), isEmpty);
+      expect(await database.unsentEntries(), isEmpty);
+      expect(backend.entries, contains(entryId));
+    });
+
+    test("a food made, logged and deleted while a run is past its food step "
+        "gets no delete in that run: the next run creates it, sends its "
+        "entry, then deletes it", () async {
+      await logRice();
+      backend.holdSave = Completer();
+      final running = runner.run();
+      await pumpEventQueue();
+
+      final (:food, :entryId) = await makeLogAndDelete();
+      backend.holdSave!.complete();
+      await running;
+
+      expect(backend.ownFoodRequests, isEmpty);
+      backend.requests.clear();
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/foods/${food.id}',
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${food.id}',
+        'GET /me/food-log/changes',
+      ]);
+    });
+
+    test('a food the server refuses and the trainee deletes is deleted on '
+        'the server with a 404, which confirms it', () async {
+      final food = await addMaamoul();
+      backend.intercept = (request) => request.method == 'PUT'
+          ? http.Response(jsonEncode(refusal), 422)
+          : null;
+      await runner.run();
+      await database.deleteOwnFood(food.id);
+
+      await runner.run();
+
+      expect(backend.ownFoodRequests.map((r) => r.method), ['PUT', 'DELETE']);
+      expect(await database.unsentOwnFoodDeletes(), isEmpty);
     });
   });
 }

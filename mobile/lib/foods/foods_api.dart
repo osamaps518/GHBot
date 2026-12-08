@@ -31,15 +31,21 @@ class FoodsApi {
   /// sent, even at the revision sent, but only if the food is still the
   /// revision sent. A 422 or 409 is the server refusing the food itself: it
   /// is marked refused and isn't sent again until the trainee changes it.
+  ///
+  /// A food deleted before it ever reached the server is sent as it was
+  /// before the delete, one revision lower, so its entries are accepted;
+  /// the phone then only marks that revision sent and keeps its own row,
+  /// whose delete is still to be sent ([sendDelete]).
   Future<void> send(AppDatabase database, Food food) async {
     final table = database.foodTable;
     Expression<bool> unchanged($FoodTableTable row) =>
         row.id.equals(food.id) & row.revision.equals(food.revision);
+    final revision = food.deleted ? food.revision - 1 : food.revision;
     final Food kept;
     try {
       kept = await _session.put(
         '/me/foods/${food.id}',
-        _json(food),
+        _json(food, revision),
         Food.fromJson,
       );
     } on ApiFailure catch (failure) {
@@ -51,7 +57,11 @@ class FoodsApi {
       }
       rethrow;
     }
-    await (database.update(table)..where(unchanged)).write(foodRow(kept));
+    await (database.update(table)..where(unchanged)).write(
+      food.deleted
+          ? FoodTableCompanion(sentRevision: Value(revision))
+          : foodRow(kept),
+    );
   }
 
   /// Sends the delete of the own food [food] and, once the server has it,
@@ -76,10 +86,10 @@ class FoodsApi {
   }
 }
 
-/// [food] as the server reads it: values as plain numbers with 1 decimal
-/// (decision 30).
-Map<String, Object?> _json(Food food) => {
-  'revision': food.revision,
+/// [food] as the server reads it, at [revision]: values as plain numbers
+/// with 1 decimal (decision 30).
+Map<String, Object?> _json(Food food, int revision) => {
+  'revision': revision,
   'name_ar': food.nameAr,
   'name_en': food.nameEn,
   'calories': food.per100g.calories / 10,
