@@ -232,19 +232,21 @@ void main() {
       });
     }
 
-    test('a live copy never replaces a deleted own food, so a stale copy '
-        'logged from an open screen cannot undo the delete', () async {
+    test('a stale copy logged from an open screen cannot undo a delete or '
+        'add an entry, and the entries before it stay to be sent', () async {
       await database.storeFood(maamoul(revision: 1));
-      await database.deleteOwnFood('maamoul');
-      await database.customStatement('UPDATE foods SET sent_revision = 2');
-
-      await database.logEntry(
+      Future<bool> log() => database.logEntry(
         food: maamoul(revision: 1, calories: 4420),
         meal: const DiaryMeal(Meal.lunch),
         amount: const EntryAmount.grams(500),
         diaryDay: '2026-11-23',
         loggedAt: DateTime.utc(2026, 11, 23, 10),
       );
+      expect(await log(), true);
+      await database.deleteOwnFood('maamoul');
+      await database.customStatement('UPDATE foods SET sent_revision = 2');
+
+      expect(await log(), false);
 
       final food = await stored();
       expect(
@@ -254,9 +256,9 @@ void main() {
       expect(await database.entriesToSend(), hasLength(1));
     });
 
-    test('a stale live copy never replaces a newer confirmed own food or '
-        'lowers its acknowledgement, and an entry logged from it keeps the '
-        "copy's values", () async {
+    test('a stale copy never replaces a newer confirmed own food or lowers '
+        'its acknowledgement, and an entry logged from it takes the stored '
+        'values', () async {
       await database.storeFood(maamoul(revision: 2, calories: 4420));
 
       await database.logEntry(
@@ -273,7 +275,7 @@ void main() {
         [2, 2, 4420],
       );
       final entry = (await database.unsentEntries()).single;
-      expect(entry.per100g.calories, 1000);
+      expect(entry.per100g.calories, 4420);
     });
 
     test('replaces a confirmed own food', () async {

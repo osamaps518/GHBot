@@ -337,6 +337,11 @@ class AppDatabase extends _$AppDatabase {
     return row.getSingle();
   });
 
+  /// The phone's row of the food [id], deleted or not, or null.
+  Future<Food?> storedFood(String id) => (select(
+    foodTable,
+  )..where((food) => food.id.equals(id))).getSingleOrNull();
+
   /// The IDs of the foods deleted on the phone.
   Future<Set<String>> deletedFoodIds() async {
     final ids =
@@ -437,13 +442,22 @@ class AppDatabase extends _$AppDatabase {
   /// shows, which can be before [loggedAt]'s (decision 34). Throws an
   /// [ArgumentError] and saves nothing when the server would refuse the
   /// entry.
-  Future<void> logEntry({
+  ///
+  /// An own food is logged as the phone stores it now, not as [food] was
+  /// read earlier. When that row is deleted, nothing is saved and the
+  /// result is false (decision 31). True when the entry was saved.
+  Future<bool> logEntry({
     required Food food,
     required DiaryMeal meal,
     required EntryAmount amount,
     required String diaryDay,
     required DateTime loggedAt,
   }) => transaction(() async {
+    final stored = await storedFood(food.id);
+    if (stored != null && stored.own) {
+      if (stored.deleted) return false;
+      food = stored;
+    }
     final totals = entryTotals(food.per100g, amount.grams);
     _checkForServer(meal.meal, meal.name, amount, food.per100g, totals);
     await storeFood(food);
@@ -469,6 +483,7 @@ class AppDatabase extends _$AppDatabase {
         loggedAt: loggedAt.toUtc(),
       ),
     );
+    return true;
   });
 
   /// Changes an entry's amount to [amount], which sets its grams and its
