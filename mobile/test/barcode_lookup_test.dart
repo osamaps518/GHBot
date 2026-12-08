@@ -99,6 +99,22 @@ void main() {
     expect(barcodeRequests(), hasLength(1));
   });
 
+  test("a food the server has but the phone deleted isn't found, while the "
+      "delete waits to be sent", () async {
+    final food = await database.addOwnFood(
+      nameAr: null,
+      nameEn: 'Home hummus',
+      per100g: Nutrients.zero,
+      barcode: '6251003451206',
+    );
+    await foodsApi.send(database, food);
+    await database.deleteOwnFood(food.id);
+    backend.requests.clear();
+
+    expect(await lookUp('6251003451206'), isA<BarcodeNotFound>());
+    expect(barcodeRequests(), hasLength(1));
+  });
+
   test('a food on the phone is found offline', () async {
     await database.storeFood(Food.fromJson(_packagedRiceJson));
     backend.offline = true;

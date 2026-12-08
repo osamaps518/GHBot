@@ -386,6 +386,21 @@ void main() {
     expect(tinted(tester, 'Home yogurt, thick'), isTrue);
   });
 
+  testWidgets("online, an own food deleted on the phone doesn't show while "
+      "the server still has it", (tester) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, _, foodsApi) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await foodsApi.send(database, yogurt);
+    await database.deleteOwnFood(yogurt.id);
+
+    await _search(tester, 'yogurt');
+
+    expect(backend.ownFoods[yogurt.id], containsPair('deleted', false));
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+  });
+
   group('adding a food', () {
     /// The text in the form's field with the key [key].
     String typed(WidgetTester tester, String key) =>

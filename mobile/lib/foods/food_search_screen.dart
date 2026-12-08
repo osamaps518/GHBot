@@ -99,6 +99,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       foods = _withWaitingOwnFoods(
         await widget.foodsApi.search(query),
         await widget.database.searchStoredFoods(query),
+        await widget.database.deletedFoodIds(),
       );
     } on ConnectionFailure {
       offline = true;
@@ -120,8 +121,13 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
   /// The server's [found] foods, after the matching [stored] own foods with a
   /// change the server hasn't confirmed, refused or not: the server doesn't
   /// have that change, or the food at all. The phone's copy replaces the
-  /// server's, and own foods stay first.
-  List<Food> _withWaitingOwnFoods(List<Food> found, List<Food> stored) {
+  /// server's, and own foods stay first. A found food the phone has deleted
+  /// is dropped: the server may not have the delete yet (decision 31).
+  List<Food> _withWaitingOwnFoods(
+    List<Food> found,
+    List<Food> stored,
+    Set<String> deleted,
+  ) {
     final waiting = [
       for (final food in stored)
         if (food.revision > food.sentRevision) food,
@@ -130,7 +136,7 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     return [
       ...waiting,
       for (final food in found)
-        if (!waitingIds.contains(food.id)) food,
+        if (!waitingIds.contains(food.id) && !deleted.contains(food.id)) food,
     ];
   }
 
