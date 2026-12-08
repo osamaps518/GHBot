@@ -1419,6 +1419,30 @@ void main() {
       expect(await database.unsentOwnFoodDeletes(), isEmpty);
     });
 
+    test('an entry waiting behind a refused change is sent by the pass that '
+        'follows the pull bringing the food\'s delete', () async {
+      final food = await addMaamoul();
+      await runner.run();
+      await changeMaamoul(food);
+      answerOwnFoods(422, refusal);
+      await runner.run();
+      final entryId = await logFood(food);
+      await runner.run();
+      expect(backend.entryRequests, isEmpty);
+      backend.intercept = null;
+      await deleteElsewhere(food);
+      backend.requests.clear();
+
+      await runner.run();
+
+      expect(calls(), [
+        'GET /me/food-log/changes',
+        'PUT /me/food-log/entries/$entryId',
+        'GET /me/food-log/changes',
+      ]);
+      expect(await database.unsentEntries(), isEmpty);
+    });
+
     test('a delete is sent, confirmed, and not sent again; the row stays on '
         'the phone', () async {
       final food = await addMaamoul();
