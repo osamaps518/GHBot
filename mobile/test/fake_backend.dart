@@ -210,6 +210,11 @@ class FakeBackend {
     if (foodId != null && request.method == 'PUT') {
       return _ownFood(request, foodId, subject);
     }
+    final code = RegExp(r'^/foods/barcode/(\d{8,14})$')
+        .firstMatch(request.url.path)?[1];
+    if (code != null && request.method == 'GET') {
+      return _foodByBarcode(code, subject);
+    }
     switch (route) {
       case 'GET /me':
         return _json({
@@ -319,6 +324,29 @@ class FakeBackend {
     entries[id] = {'id': id, 'deleted': false, ...sent};
     _entryTicks[id] = ++_clock;
     return _json(entries[id], stored == null ? 201 : 200);
+  }
+
+  /// Answers `GET /foods/barcode/{code}` as the server does
+  /// (docs/decisions.md, 40): the visible food whose barcode is the code or
+  /// its twin, a 12-digit code and the same code with a leading 0, the
+  /// subject's own food before a catalog food and the largest ID first; 404
+  /// when none.
+  http.Response _foodByBarcode(String code, String subject) {
+    final twins = {
+      code,
+      if (code.length == 12) '0$code',
+      if (code.length == 13 && code.startsWith('0')) code.substring(1),
+    };
+    final matches = [
+      for (final food in _visibleFoods(subject))
+        if (twins.contains(food['barcode'])) food,
+    ];
+    if (matches.isEmpty) return _json({'detail': 'Food not found'}, 404);
+    matches.sort((a, b) {
+      final own = (b['own'] == true ? 1 : 0) - (a['own'] == true ? 1 : 0);
+      return own != 0 ? own : '${b['id']}'.compareTo('${a['id']}');
+    });
+    return _json(matches.first);
   }
 
   /// Answers `PUT /me/foods/{id}` as the server does (docs/decisions.md,
