@@ -79,7 +79,9 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     super.initState();
     _ownFoodSaved = widget.database.ownFoodSaved.listen((_) {
       final query = _text.text.trim();
-      if (query.isNotEmpty) _search(query, ++_latest);
+      if (query.isEmpty) return;
+      _waitForTyping?.cancel();
+      _search(query, ++_latest);
     });
     _deleted = widget.database.watchDeletedFoodIds().listen(_dropDeleted);
   }
