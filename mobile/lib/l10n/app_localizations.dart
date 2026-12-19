@@ -542,7 +542,7 @@ abstract class AppLocalizations {
   /// **'سعرة'**
   String get caloriesUnit;
 
-  /// Search without a connection filters only the foods kept on the phone: the logged ones and the trainee's own (decision 20).
+  /// Search without a connection filters only the foods kept on the phone: the logged ones and the trainee's own (ADR-0010).
   ///
   /// In ar, this message translates to:
   /// **'تعذّر الاتصال، لذا تظهر هنا الأطعمة التي سجّلتها من قبل وأطعمتك فقط. البحث في بقية الأطعمة يحتاج إلى اتصال.'**
@@ -644,7 +644,7 @@ abstract class AppLocalizations {
   /// **'أدخل من 0 إلى 100، بمنزلة عشرية واحدة على الأكثر.'**
   String get errorMacroPer100g;
 
-  /// The server refuses an own food whose macros add up to more than 100 g per 100 g (decision 38).
+  /// The server refuses an own food whose macros add up to more than 100 g per 100 g.
   ///
   /// In ar, this message translates to:
   /// **'لا يمكن أن يزيد مجموع البروتين والكربوهيدرات والدهون على 100 غ في 100 غ من الطعام.'**

@@ -20,7 +20,7 @@ import 'move_day_sheet.dart';
 /// calories and macros next to the current targets. It opens on today; the
 /// arrows and the date picker go to any day from [firstDay] to today. It
 /// reads only from the phone's database and updates whenever an entry is
-/// saved (decision 32).
+/// saved (ADR-0021).
 class DiaryScreen extends StatefulWidget {
   const DiaryScreen({
     super.key,
@@ -37,7 +37,7 @@ class DiaryScreen extends StatefulWidget {
   final Targets targets;
 
   /// The diary day the account was created on, `YYYY-MM-DD`: the earliest
-  /// the diary goes back to (decision 34).
+  /// the diary goes back to (ADR-0022).
   final String firstDay;
   final VoidCallback onOpenTargets;
 
@@ -120,7 +120,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
   }
 
   /// Opens search for [meal], then the amount step for the chosen food.
-  /// The entry goes on the day shown now (decision 34). After it is saved,
+  /// The entry goes on the day shown now (ADR-0022). After it is saved,
   /// both close and the diary shows it.
   void _addFood(DiaryMeal meal, List<DiaryMeal> meals) {
     final l10n = AppLocalizations.of(context)!;

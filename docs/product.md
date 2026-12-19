@@ -2,9 +2,17 @@
 
 What GHbot does, who uses it, how it splits into modules, and what each module must do.
 
+This map includes planned features. Each issue's “Done when” defines what ships in that change.
+
+## Where the requirements came from
+
+- [Onboarding and targets](https://github.com/osamaps518/GHBot/issues/8) has the agreed inputs, formulas and worked examples. [The module discussion](https://github.com/osamaps518/GHBot/issues/17#issuecomment-6394281523) links Ahmad's answers about the coach, research, food and exercises.
+- [Diary meals](https://github.com/osamaps518/GHBot/issues/48#issuecomment-7054646440) and [custom targets](https://github.com/osamaps518/GHBot/issues/48#issuecomment-7064103446) cover meal grouping, edits and what happens when a profile changes. Ahmad's [later target rules](https://github.com/osamaps518/GHBot/issues/21#issuecomment-7253339439) go beyond what [the first release of custom targets](https://github.com/osamaps518/GHBot/pull/97) implemented.
+- [The food lists](https://github.com/osamaps518/GHBot/issues/49#issuecomment-7258328290) explain the units, local names and recipe assumptions. The [catalog sources](../backend/seed/README.md) document what we imported.
+
 ## Users
 
-GHbot is for adults who train, mainly aged 18 to 50. Nobody under 18 can sign up.
+GHbot is for adults who train, mainly aged 18 to 50. Nobody under 18 is eligible. Adult onboarding currently accepts [ages 18–100](design/profiles-and-targets.md#profiles). Teen mode is separate (#22).
 
 | User | Who they are |
 |---|---|
@@ -20,17 +28,17 @@ GHbot is for adults who train, mainly aged 18 to 50. Nobody under 18 can sign up
 
 | System | Used for |
 |---|---|
-| **Authentication provider** | Sign-up, sign-in and passwords (decision 5). |
-| **Model provider** | The coach's answers, searching the research library (decision 7), and recognizing meals in photos. |
+| **Authentication provider** | Sign-up, sign-in and passwords ([provider deferred](adr/ADR-0005-identity.md)). |
+| **Model provider** | The coach’s answers, research search and meal recognition. Model selection remains deferred. |
 | **File storage** | Meal photos. |
-| **Food data sources** | USDA FoodData Central and Open Food Facts, also for barcodes. What their licenses require is decision 28. |
+| **Food data sources** | USDA FoodData Central and Open Food Facts, also for barcodes. See [food data licenses](food-data-licenses.md). |
 | **Research sources** | PubMed and PubMed Central, for the research library. |
 | **App store billing** | Google Play subscriptions. |
 | **Payout provider** | Paying gyms their commission. May be limited by where we are. |
 | **Push notification service** | Messages from the server, such as the weekly report being ready. Meal reminders are set on the phone. |
 | **Email sender** | Account emails. May come with the authentication provider. |
 | **Analytics tool** | Possibly, for the Analytics module. We may not need one. |
-| **Hosting and database provider** | Where the backend runs (decision 6). |
+| **Hosting and database provider** | Where the backend runs. Hosting selection remains deferred. |
 
 ## Modules
 
@@ -71,7 +79,7 @@ GHbot is for adults who train, mainly aged 18 to 50. Nobody under 18 can sign up
 - A trainee can change this information at any time.
 - A trainee can enter their training experience (#27).
 - A trainee can enter the equipment they have (#27).
-- The app follows the phone's language by default.
+- The app uses the first supported language in the phone's preferences, falling back to English.
 - A trainee can change the language in the app's settings: Arabic or English (#28).
 - Hebrew comes later (#25).
 - A trainee can choose metric or imperial units (#26).
@@ -81,11 +89,11 @@ GHbot is for adults who train, mainly aged 18 to 50. Nobody under 18 can sign up
 - A trainee sees their daily calorie target.
 - A trainee sees their daily protein, carbs and fat in grams.
 - A trainee can see how the targets were calculated.
-- A target is never below the safe minimum, and the trainee is told when the minimum was used.
+- The app never recommends a target below the safe minimum and tells the trainee when it applied the minimum. Supervised targets are covered under [Supervision](#supervision).
 - A trainee over 78 sees a warning before their targets.
 - A trainee can set their own targets (#21).
 - A trainee can go back to the recommended targets (#21).
-- A trainee can see the history of their target changes (#21).
+- A trainee can see the history of their target changes. Manual edits and resets are recorded (#21). Changes from profile updates and new calculations are planned (#69).
 - The app suggests a new target when the trainee's weight trend doesn't match their goal, and the trainee accepts or declines (#24).
 - A trainee sees when their targets were set by their health professional (#23).
 
@@ -94,7 +102,8 @@ GHbot is for adults who train, mainly aged 18 to 50. Nobody under 18 can sign up
 - A trainee can search for a food in Arabic or English.
 - A trainee can find regional dishes, such as maqluba and musakhan.
 - A trainee can pick a food's amount in everyday units (a piece, a cup) or in grams.
-- A trainee can add their own food.
+- A trainee can add their own food with at least one Arabic or English name. [Own-food checks](design/foods.md#own-foods) work offline.
+- A trainee can edit or delete their own food from search or the amount screen. Past entries keep the values they were logged with.
 - A trainee can find a packaged food by scanning its barcode.
 - An admin can add a food.
 - An admin can fix a food's values.
@@ -110,11 +119,11 @@ GHbot is for adults who train, mainly aged 18 to 50. Nobody under 18 can sign up
 - A trainee can see the day's totals next to their targets.
 - A trainee can see past days.
 - A trainee can move an entry to another day.
-- A trainee can log without internet, and the entries are saved once back online.
+- A trainee can log foods already on the phone without internet. The phone saves entries locally and syncs them when back online. Searching the full catalog needs internet.
 - A trainee's day starts at 4 a.m., so a late-night meal counts toward the day before.
 - A trainee can change when their day starts.
 - The app suggests a later day start to a trainee who often eats late (#36).
-- A trainee sees a "Corrected" label on past entries of a food whose values were fixed.
+- A planned "Corrected" label will flag foods whose values changed. Past totals stay the same, even when the catalog is corrected.
 - A trainee can log a meal from a photo.
 - A trainee's meal photos are used to improve photo recognition only if the trainee allowed it.
 

@@ -65,7 +65,7 @@ class OwnFoodBody(BaseModel):
 
     @model_validator(mode="after")
     def check_food(self) -> Self:
-        """Require a name, no blank names and at most 100 g of macros in all (decision 38)."""
+        """Require a name, no blank names and at most 100 g of macros in all."""
         names = [name for name in (self.name_ar, self.name_en) if name is not None]
         if not names:
             raise ValueError("At least one name is required")
@@ -77,7 +77,7 @@ class OwnFoodBody(BaseModel):
 
 
 class FoodResponse(BaseModel):
-    """A food as the API sends it, with the rounding of decision 30."""
+    """A food as the API sends it, with the rounding of ADR-0019."""
 
     id: UUID
     name_ar: str | None
@@ -96,7 +96,7 @@ class FoodResponse(BaseModel):
     @field_validator("units")
     @classmethod
     def round_units(cls, units: dict[str, float]) -> dict[str, float]:
-        """Round each unit's weight to tenths of a gram, half up (decision 30)."""
+        """Round each unit's weight to tenths of a gram, half up (ADR-0019)."""
         return {
             code: float(Decimal(str(value)).quantize(Decimal("0.1"), ROUND_HALF_UP))
             for code, value in units.items()

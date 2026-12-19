@@ -14,14 +14,15 @@ Works today:
 - Look at past days and move an entry to another day.
 - The diary works without internet and syncs with the server when back online.
 
-Next: barcodes and everyday units for food, then training and progress, then the AI coach.
+You can also scan barcodes, log everyday units and edit or delete your own foods. Training, progress and the coach are planned.
 
 ## What's where
 
 - `backend/`: FastAPI and PostgreSQL.
 - `mobile/`: the Flutter app.
-- `docs/product.md`: what the app does and who uses it.
-- `docs/decisions.md`: why things are the way they are.
+- [Product requirements](docs/product.md) cover shipped and planned features.
+- [System design](docs/design/README.md) traces current flows, security boundaries and tests.
+- [Architecture decisions](docs/adr/) explain the trade-offs.
 - `CONTRIBUTING.md`: how we work.
 
 ## Running it

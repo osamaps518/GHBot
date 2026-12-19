@@ -3,7 +3,7 @@ import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 
-/// Decision 30's foods, in tenths: cooked white rice and olive oil.
+/// Cooked rice and olive oil in tenths (ADR-0019).
 const _rice = Nutrients(calories: 1300, protein: 27, carbs: 282, fat: 3);
 const _oil = Nutrients(calories: 8840, protein: 0, carbs: 0, fat: 1000);
 
@@ -43,6 +43,7 @@ LoggedFood _logged(FoodLogEntry entry) => LoggedFood(
 );
 
 void main() {
+  /// See docs/design/diary.md#worked-examples (ADR-0019).
   group("decision 30's worked examples", () {
     for (final (name, per100g, grams, expected) in [
       ('rice 150 g', _rice, 1500, [1950, 41, 423, 5]),

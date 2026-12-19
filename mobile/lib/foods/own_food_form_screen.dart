@@ -27,12 +27,12 @@ enum _Value {
 }
 
 /// The form for an own food, new or changed: names, an optional barcode and
-/// the values per 100 g. Save checks them as the server does (decision 38),
+/// the values per 100 g. Save checks them as the server does,
 /// keeps the food on the phone, which works offline, and closes with it,
 /// unless Back closed the form while it saved.
 ///
-/// With a [food] the form changes it (decision 31): the fields start from
-/// it, and a note says what was logged keeps its old values (decision 21).
+/// With a [food] the form changes it (ADR-0020): the fields start from
+/// it, and a note says what was logged keeps its old values (ADR-0011).
 class OwnFoodFormScreen extends StatefulWidget {
   const OwnFoodFormScreen({
     super.key,

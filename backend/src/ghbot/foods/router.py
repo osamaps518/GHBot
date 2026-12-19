@@ -33,7 +33,7 @@ async def get_food_by_barcode(
     user: CurrentUser,
     session: SessionDependency,
 ) -> dict[str, object]:
-    """Return the newest matching own food before a catalog match (decision 40).
+    """Return the newest matching own food before a catalog match.
 
     Raise 404 when no visible food matches.
     """

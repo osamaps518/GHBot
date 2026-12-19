@@ -10,12 +10,8 @@ import 'entry.dart';
 import 'meal.dart';
 import 'move_day_sheet.dart';
 
-/// Changes a logged entry's amount (its unit and count, or its grams) or its
-/// day, or deletes it after asking. A new count in the entry's own unit
-/// keeps the grams per unit it was logged with; another unit takes the
-/// food's now (decision 39). The totals come from the entry's own values per
-/// 100 g (decision 21). Both write to the phone's database, then close the screen, unless Back
-/// closed it meanwhile.
+/// Saves amount and day together or deletes after confirmation. Preserves
+/// the nutrient snapshot and original unit weight (ADR-0011).
 class EntryEditScreen extends StatefulWidget {
   const EntryEditScreen({
     super.key,
@@ -29,7 +25,7 @@ class EntryEditScreen extends StatefulWidget {
   final LoggedFood logged;
 
   /// The diary day the account was created on, `YYYY-MM-DD`: the earliest
-  /// the entry can move to (decision 34).
+  /// the entry can move to (ADR-0022).
   final String accountDay;
 
   /// The phone's clock, which gives the latest day the entry can move to.

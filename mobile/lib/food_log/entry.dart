@@ -3,7 +3,7 @@ import '../foods/food.dart';
 import 'meal.dart';
 
 /// The hour the diary day starts on the phone's clock: an entry logged
-/// before 4:00 belongs to the day before (decision 34).
+/// before 4:00 belongs to the day before (ADR-0022).
 const dayStartHour = 4;
 
 /// The diary day of [localTime], as `YYYY-MM-DD`.
@@ -56,7 +56,7 @@ DateTime nextDayStart(DateTime localTime) {
 }
 
 /// An entry's totals: each value per 100 g × grams ÷ 100, rounded half up
-/// to tenths, all in integers (decision 30). [grams] is in tenths.
+/// to tenths, all in integers (ADR-0019). [grams] is in tenths.
 Nutrients entryTotals(Nutrients per100g, int grams) {
   int total(int valuePer100g) => (valuePer100g * grams + 500) ~/ 1000;
   return Nutrients(
@@ -78,7 +78,7 @@ int? parseGrams(String typed) {
 }
 
 /// The grams in [count] hundredths of a unit weighing [unitGrams]
-/// thousandths of a gram each, in tenths, rounded half up (decision 30):
+/// thousandths of a gram each, in tenths, rounded half up (ADR-0019):
 /// 2 cups of 245 g is `gramsOf(200, 245000)`, 4900.
 int gramsOf(int count, int unitGrams) => (count * unitGrams + 5000) ~/ 10000;
 
@@ -162,17 +162,10 @@ class EntryAmount {
   int get hashCode => Object.hash(grams, unit, count, unitGrams);
 }
 
-/// The amount the amount step opens at for [food] (decision 39). [last] is
-/// the amount it was last logged with, if ever; [recent] is whether the
-/// trainee chose it from the recently logged foods.
-///
-/// A recent food starts at the unit and count it was last logged with, and
-/// any other food that was logged before at its last unit: 1 for a unit,
-/// 100 for ml or grams. A food never logged, or whose last unit it no
-/// longer offers (a unit it lost, ml without a density), starts at its
-/// first unit at 1, or at 100 g without units. The grams per unit are the
-/// food's today. The amount can be one the server refuses, such as an old
-/// count at a heavier unit: the screen shows that as an error.
+/// Returns the initial amount at current unit weights. Recent selections
+/// reuse the last count. Missing units fall back to the first unit or
+/// 100 g. Revalidate the result if weights changed.
+/// See docs/design/diary.md#starting-amount.
 EntryAmount startAmount(Food food, {EntryAmount? last, required bool recent}) {
   final unit = last?.unit;
   final unitGrams = unit == mlUnit ? food.density : food.units[unit];
@@ -190,7 +183,7 @@ EntryAmount startAmount(Food food, {EntryAmount? last, required bool recent}) {
 }
 
 /// Whether the server would accept an entry with these values (#60). The
-/// phone checks before every save (decision 31). Grams and totals are in
+/// phone checks before every save (ADR-0020). Grams and totals are in
 /// tenths. A unit must be one the app has a name for, with a count and a
 /// weight per unit that are positive; its grams always follow from them.
 bool passesServerChecks({
@@ -228,7 +221,7 @@ bool passesServerChecks({
 }
 
 /// One food logged into a meal, with the values it was logged with
-/// (decision 21). [grams] and all values are in tenths.
+/// (ADR-0011). [grams] and all values are in tenths.
 class FoodLogEntry {
   const FoodLogEntry({
     required this.id,

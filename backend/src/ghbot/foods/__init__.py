@@ -2,7 +2,7 @@
 
 For other modules:
     Calories, Macro: the per-100 g value types, 0–900 and 0–100 with one
-        decimal (decision 38); a diary entry uses the same ones, so every
+        decimal; a diary entry uses the same ones, so every
         own food can be logged.
     Food: the persisted food row.
     FoodResponse: a food as the API sends it.

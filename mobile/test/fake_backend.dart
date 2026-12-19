@@ -36,7 +36,7 @@ const exampleTargets = {
   },
 };
 
-/// Cooked white rice from decision 30, as `GET /foods` sends it.
+/// Cooked white rice from docs/design/diary.md#worked-examples, as `GET /foods` sends it.
 const riceJson = {
   'id': 'rice',
   'name_ar': 'أرز أبيض مطبوخ',
@@ -53,7 +53,7 @@ const riceJson = {
   'revision': 0,
 };
 
-/// Olive oil from decision 30, as `GET /foods` sends it.
+/// Olive oil from docs/design/diary.md#worked-examples, as `GET /foods` sends it.
 const oilJson = {
   'id': 'oil',
   'name_ar': 'زيت زيتون',
@@ -287,7 +287,7 @@ class FakeBackend {
   }
 
   /// Answers `PUT` and `DELETE /me/food-log/entries/{id}` as the server does
-  /// (docs/decisions.md, 31): a higher revision replaces an active entry, a
+  /// (ADR-0020): a higher revision replaces an active entry, a
   /// delete is final and recorded even for an unknown ID, and every answer
   /// is the stored entry. Another subject's ID answers 409, and a food the
   /// subject can't see answers 422.
@@ -339,7 +339,7 @@ class FakeBackend {
   }
 
   /// Answers `GET /foods/barcode/{code}` as the server does
-  /// (docs/decisions.md, 40): the visible food whose barcode is the code or
+  /// (docs/design/foods.md#barcodes): the visible food whose barcode is the code or
   /// its twin, a 12-digit code and the same code with a leading 0, the
   /// subject's own food before a catalog food and the largest ID first; 404
   /// when none.
@@ -361,10 +361,9 @@ class FakeBackend {
     return _json(matches.first);
   }
 
-  /// Answers `PUT /me/foods/{id}` as the server does (docs/decisions.md,
-  /// 31): a higher revision replaces the subject's own food, and every
-  /// answer is the stored food. A catalog food's or another subject's ID
-  /// answers 409.
+  /// Answers `PUT /me/foods/{id}` (ADR-0020). A higher revision
+  /// replaces an active owned food. Returns the stored row or 409 for
+  /// a catalog food or another subject's ID.
   http.Response _ownFood(http.Request request, String id, String subject) {
     final owner = _ownFoodOwners.putIfAbsent(id, () => subject);
     if (owner != subject || foods.any((food) => food['id'] == id)) {
@@ -389,11 +388,10 @@ class FakeBackend {
     return _json(ownFoods[id], stored == null ? 201 : 200);
   }
 
-  /// Answers `DELETE /me/foods/{id}` as the server does (docs/decisions.md,
-  /// 31): 204 for the subject's own food, also when it is deleted already,
-  /// which then stays and is pulled with `deleted` true; 404 for an ID it
-  /// doesn't know; 409 for a catalog food's or another subject's ID. The
-  /// revision doesn't change.
+  /// Answers `DELETE /me/foods/{id}` (ADR-0020). Returns 204
+  /// for an owned food even when already deleted. Keeps the revision
+  /// and returns the deletion on pull. Unknown IDs get 404 and catalog
+  /// or other subjects' IDs get 409.
   http.Response _deleteOwnFood(String id, String subject) {
     final stored = ownFoods[id];
     if (foods.any((food) => food['id'] == id) ||
@@ -409,7 +407,7 @@ class FakeBackend {
   }
 
   /// Answers `GET /me/food-log/changes` as the server does
-  /// (docs/decisions.md, 31): the subject's entries changed at or after the
+  /// (ADR-0023): the subject's entries changed at or after the
   /// marker, deleted ones too, the changed foods they use, their changed
   /// own foods, used or not, the foods of the entries it answers, changed
   /// or not, and the next marker. The marker has a `+`, as the server's

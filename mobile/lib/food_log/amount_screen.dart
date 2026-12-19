@@ -11,13 +11,8 @@ import 'amount_input.dart';
 import 'entry.dart';
 import 'meal.dart';
 
-/// The amount step: a unit and its count, or grams, the totals they give,
-/// and the meal. Adding saves
-/// the entry on the phone, on [diaryDay], and closes with `true`, unless Back
-/// closed the step while it saved: then another screen is on top and stays
-/// open. An own food has an edit icon in the bar: it opens the change form,
-/// and the step goes on with the food as the phone stores it, or closes with
-/// nothing once the food is deleted, there or by a pull (decision 31).
+/// Saves an entry for [diaryDay] locally and returns true if still open.
+/// An own-food deletion closes the screen without a result.
 class AmountScreen extends StatefulWidget {
   const AmountScreen({
     super.key,

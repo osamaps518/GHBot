@@ -8,28 +8,15 @@ import 'entry.dart';
 import 'meal.dart';
 
 /// Sends diary entries to the server, brings down what changed there, and
-/// stores what it answers (decision 31).
+/// stores what it answers (ADR-0020).
 class FoodLogApi {
   const FoodLogApi(this._session);
 
   final AuthSession _session;
 
-  /// Sends [entry] as it is now, and stores the server's answer in
-  /// [database]. Throws an `ApiFailure` when the call should be tried again:
-  /// any failure but a refusal.
-  ///
-  /// A deleted entry is sent as a `DELETE`, even one never sent (decision
-  /// 31). Once the server confirms, the row leaves the phone.
-  ///
-  /// The answer is the copy the server kept: the phone takes it, marked
-  /// sent, even at the revision sent (decision 31), or removes the row when
-  /// it is deleted. Either way, only if the entry is still the revision
-  /// sent: a newer change waits for the next send. A kept copy whose food
-  /// isn't on the phone stays out of the diary until a pull brings the food.
-  ///
-  /// A 422 or 409 is the server refusing the row itself: the entry is
-  /// marked refused and isn't sent again until the trainee changes it. A
-  /// refused `DELETE` leaves the phone as a confirmed one does (decision 31).
+  /// Sends [entry] or its deletion. Applies the answer only to the sent
+  /// revision. Marks refusals and removes confirmed or refused deletes.
+  /// Throws [ApiFailure] for retryable failures. See docs/design/sync.md#conflicts.
   Future<void> send(AppDatabase database, FoodLogEntry entry) async {
     final table = database.foodLogEntryTable;
     Expression<bool> unchanged($FoodLogEntryTableTable row) =>
@@ -60,20 +47,9 @@ class FoodLogApi {
     }
   }
 
-  /// Brings down what changed on the server since the last pull, and stores
-  /// it in [database] with the new marker in one transaction: a pull that is
-  /// interrupted keeps the old marker, so the next one asks again. Throws an
-  /// `ApiFailure` when the call should be tried again. Makes no call when a
-  /// user other than [userId] signed in while it read the marker, and stores
-  /// nothing when one signed in during the call.
-  ///
-  /// With no marker stored, the pull asks for everything.
-  ///
-  /// Pulled foods replace the phone's copies. A pulled entry replaces the
-  /// phone's copy, marked sent, unless that has a change the server hasn't
-  /// confirmed, refused or not: the trainee's edits and deletes wait for the
-  /// next send. A pulled deleted entry leaves the phone even then
-  /// (decision 31).
+  /// Stores changed foods, entries and the next marker atomically (ADR-0023).
+  /// Without a marker requests the full history. Discards results after an
+  /// identity change. Throws [ApiFailure] for retryable failures.
   Future<void> pull(AppDatabase database, String userId) async {
     final marker =
         (await database.select(database.pullMarkerTable).getSingleOrNull())
@@ -189,7 +165,7 @@ class _KeptEntry {
 }
 
 /// [entry] as the server reads it: grams and values as plain numbers with
-/// 1 decimal (decision 30), the unit's count with 2 and its grams with 3.
+/// 1 decimal (ADR-0019), the unit's count with 2 and its grams with 3.
 /// An entry in grams sends null for all three unit fields.
 Map<String, Object?> _json(FoodLogEntry entry) {
   Map<String, double> nutrients(Nutrients values) => {

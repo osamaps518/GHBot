@@ -41,7 +41,7 @@ async def put_own_food(
 
     The food is stored with `source` "trainee", and its `updated_at` is the
     time of the write, so a later pull picks it up. A deleted food stays
-    unchanged at any revision (decision 31). A lower or equal revision leaves
+    unchanged at any revision (ADR-0020). A lower or equal revision leaves
     the food unchanged too. Return the stored food and whether this call created
     it. An ID that is a catalog food or another trainee's raises FoodOfAnotherUser.
     """
@@ -96,7 +96,7 @@ async def put_own_food(
 
 
 async def delete_own_food(session: AsyncSession, user_id: UUID, food_id: UUID) -> None:
-    """Mark an owned food deleted and record its write time (decision 31).
+    """Mark an owned food deleted and record its write time (ADR-0020).
 
     An already deleted food is unchanged. Raise FoodNotFound when the ID is
     missing, or FoodOfAnotherUser when it belongs to the catalog or another trainee.
@@ -134,7 +134,7 @@ async def changed_foods(
 
     These are its own foods and used foods changed since the marker, plus the
     foods in `pulled`, those of the entries returned, changed or not
-    (decision 31).
+    (ADR-0023).
     """
     statement = (
         _sent_foods(user_id)
@@ -156,7 +156,7 @@ def rounded(
 def visible_foods(user_id: UUID) -> Select[tuple[Food]]:
     """Select catalog foods and foods owned by this trainee, deleted ones included.
 
-    `put_entry` and pulls need deleted foods (decision 31).
+    `put_entry` and pulls need deleted foods (ADR-0020).
     """
     return select(Food).where(or_(Food.owner_id.is_(None), Food.owner_id == user_id))
 
@@ -176,11 +176,11 @@ _SENT_COLUMNS = (
     Food.revision,
     Food.deleted,
 )
-"""A food's fields as the API sends them, with the rounding of decision 30."""
+"""A food's fields as the API sends them, with the rounding of ADR-0019."""
 
 
 def _sent_foods(user_id: UUID) -> Select[tuple[object, ...]]:
-    """Visible foods with the fields and rounding the API sends (decision 30)."""
+    """Visible foods with the fields and rounding the API sends (ADR-0019)."""
     return visible_foods(user_id).with_only_columns(*_SENT_COLUMNS)
 
 

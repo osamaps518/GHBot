@@ -27,7 +27,7 @@ async def pull_changes(
     """Return the next marker and this trainee's changed entries and their foods.
 
     The next marker overlaps this read, so a following pull may return some
-    rows again (decision 31). Rows count as changed when their `updated_at` is
+    rows again (ADR-0023). Rows count as changed when their `updated_at` is
     at or after `since`; without `since`, all of them do. Deleted entries come
     too.
     """
@@ -40,7 +40,7 @@ async def pull_changes(
 
 
 async def _pull_marker(session: AsyncSession) -> datetime:
-    """Return the database's time minus 30 seconds (decision 31)."""
+    """Return the database's time minus 30 seconds (ADR-0023)."""
     marker = await session.scalar(
         select(func.clock_timestamp() - text("interval '30 seconds'"))
     )
@@ -88,7 +88,7 @@ async def put_entry(
     """Write a newer owned entry, or return the stored row unchanged.
 
     The food can be a catalog food or the caller's own food, including one
-    the caller has deleted (decision 31).
+    the caller has deleted (ADR-0020).
     The flag is true when the row was created.
     """
     food_id = values["food_id"]

@@ -158,7 +158,7 @@ const _customTargetsV4 = v4.TargetsData(
 );
 
 /// Upgrades each exported schema to every later one, and checks that the
-/// cached profile and targets survive (docs/decisions.md, 24), and the
+/// cached profile and targets survive (ADR-0013), and the
 /// diary too.
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;

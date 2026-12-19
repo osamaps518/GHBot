@@ -49,7 +49,7 @@ final class _NoCamera extends _Shown {
   final CameraProblem problem;
 }
 
-/// Reads a product's barcode with the camera and looks it up (decision 40).
+/// Reads a product's barcode with the camera and looks it up.
 /// A code that isn't 8 to 14 digits is ignored. It closes with the food
 /// found. A code no food has, or that couldn't be looked up without a
 /// connection, shows the code with "Add your food", which opens the form
@@ -162,7 +162,7 @@ class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
 }
 
 /// The phone's camera, reading only the formats of products: EAN-13, EAN-8,
-/// UPC-A and UPC-E, so a QR code or any other code is ignored (decision 40).
+/// UPC-A and UPC-E, so a QR code or any other code is ignored.
 Widget scannerCamera({
   required ValueChanged<String> onCode,
   required ValueChanged<CameraProblem> onProblem,

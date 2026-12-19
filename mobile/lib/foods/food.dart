@@ -1,7 +1,7 @@
 import '../core/typed_number.dart';
 
 /// Calories, protein, carbs and fat, each a whole number of tenths: 1234 is
-/// 123.4 (decision 30).
+/// 123.4 (ADR-0019).
 class Nutrients {
   const Nutrients({
     required this.calories,
@@ -54,16 +54,12 @@ int? parsePer100g(String typed, int max) {
 }
 
 /// The most calories per 100 g, and the most of each macro and of the
-/// three together, in tenths (decision 38).
+/// three together, in tenths.
 const maxCaloriesPer100g = 9000;
 const maxMacroPer100g = 1000;
 
-/// Whether the server would accept an own food with these values (decision
-/// 38): at least one name; each name given 1 to 80 characters, counted as
-/// the server counts them (code points), not only spaces, with no NUL;
-/// calories 0–900 and each macro 0–100 g per 100 g, the macros at most
-/// 100 g together; a barcode of 8 to 14 digits, or none. Values are in
-/// tenths. The phone checks before every save.
+/// Checks own-food names, nutrients in tenths and the optional barcode
+/// before local save. See docs/design/foods.md#own-foods.
 bool passesOwnFoodChecks({
   required String? nameAr,
   required String? nameEn,
@@ -95,7 +91,7 @@ bool ownFoodBarcodeFits(String? barcode) =>
 
 /// The forms of [code] that mean the same barcode, [code] first: a 12-digit
 /// code and the same code with a leading 0 are one, since UPC-A is EAN-13
-/// with a leading 0 (decision 40). Any other code has no twin.
+/// with a leading 0. Any other code has no twin.
 List<String> barcodeTwins(String code) => [
   code,
   if (code.length == 12) '0$code',
@@ -103,7 +99,7 @@ List<String> barcodeTwins(String code) => [
 ];
 
 /// Empty, or only characters that are spaces to Dart or to the server, so
-/// the phone never takes a name the server calls blank (decision 38).
+/// the phone never takes a name the server calls blank.
 final _blank = RegExp(r'^[\s\x1c-\x1f\x85]*$');
 
 /// The codes a food's units may use, in the order the app lists them. The
@@ -157,10 +153,8 @@ class Food {
     this.deleted = false,
   });
 
-  /// Reads a food the server sent: from search, a pull or the answer to a
-  /// send. It is the server's copy, so it is confirmed at its revision. The
-  /// API sends values with 1 decimal; `round` keeps 28.2, which is 281.99…
-  /// as a double, at 282 tenths.
+  /// Reads a confirmed food with nutrients in tenths and unit weights and
+  /// density in thousandths. Ignores unknown units and nonpositive weights.
   factory Food.fromJson(Map<String, Object?> json) {
     int tenths(String key) => ((json[key] as num) * 10).round();
     int thousandths(num value) => (value * 1000).round();
@@ -257,7 +251,7 @@ class Food {
   final bool refused;
 
   /// The own food is deleted: it is hidden from search, scans and recent
-  /// foods, and its old entries keep it (decision 31). Never cleared.
+  /// foods, and its old entries keep it (ADR-0020). Never cleared.
   final bool deleted;
 
   /// The name in the app's language ([languageCode]), or the other one when

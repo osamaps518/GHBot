@@ -2,6 +2,11 @@
 
 FastAPI and PostgreSQL. Run commands from `backend/` unless noted.
 
+Use Python 3.14 and PostgreSQL 18 as in CI. Settings come from the
+environment or `backend/.env`, with environment values taking priority.
+Migrations run explicitly. The API connects lazily, so `/health` reports
+process health only. See [database access](../docs/adr/ADR-0006-async-sqlalchemy.md).
+
 ## Setup
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and Docker. uv installs the right Python version by itself.

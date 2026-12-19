@@ -49,7 +49,7 @@ FoodTableCompanion foodRow(Food food) => FoodTableCompanion.insert(
   deleted: Value(food.deleted),
 );
 
-/// One user's data on the phone, in its own file (decision 25).
+/// One user's data on the phone, in its own file (ADR-0014).
 @DriftDatabase(
   tables: [
     ProfileTable,
@@ -66,7 +66,7 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => 8;
 
   /// Sends once each time [addOwnFood], [changeOwnFood] or [deleteOwnFood]
-  /// saves a food. Storing a food the server sent doesn't (decision 31).
+  /// saves a food. Storing a food the server sent doesn't (ADR-0020).
   Stream<void> get ownFoodSaved => _ownFoodSaved.stream;
   final _ownFoodSaved = StreamController<void>.broadcast();
 
@@ -77,22 +77,9 @@ class AppDatabase extends _$AppDatabase {
     return super.close();
   }
 
-  /// Each step brings the file from one exported schema (`drift_schemas/`)
-  /// to the next. Version 2 adds the foods and the diary. Version 3 adds
-  /// what sending entries needs (decision 31); entries logged before it are
-  /// unsent. Version 4 adds custom targets (decision 37); targets stored
-  /// before it are recommended ones, so they are their own recommended
-  /// values. Version 5 adds the pull marker (decision 31); with none stored,
-  /// the first pull brings everything. Version 6 adds own foods (#65); foods
-  /// stored before it are catalog foods at revision 0, with nothing to send.
-  /// Version 7 adds units to foods and entries (decision 39) and clears the
-  /// pull marker, so the next pull brings every entry again with its food,
-  /// now carrying units. Version 8 adds deleted own foods (#66); none is
-  /// deleted yet, so nothing else changes.
-  ///
-  /// The whole upgrade runs in one transaction, steps and schema version
-  /// writes together, so one that is interrupted leaves the file as it was
-  /// and runs again on the next launch; drift doesn't do this by itself.
+  /// Upgrades data and schema version together. Interruption rolls back
+  /// the upgrade for retry on launch. Schema 7 forces a full pull for units
+  /// (see docs/design/diary.md#edit-move-or-delete).
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) {
@@ -214,17 +201,8 @@ class AppDatabase extends _$AppDatabase {
         );
       });
 
-  /// Adds [food] to the phone's foods, or updates the copy stored before,
-  /// unless that copy is an own food with a change the server hasn't
-  /// confirmed, refused or not: the trainee's change waits to be sent. Two
-  /// exceptions make a delete final (decision 31): a copy that is deleted
-  /// always replaces the stored one, so the server's delete wins over a
-  /// waiting or refused change; and a copy that isn't deleted never
-  /// replaces a deleted one, so a stale copy, such as the one an open screen
-  /// logs an entry with, can't undo a delete. A copy that isn't deleted
-  /// doesn't replace one with a newer revision or a higher acknowledged
-  /// revision either, so that stale copy can't make a confirmed food look
-  /// unsent.
+  /// Stores [food] unless it would overwrite pending edits, undo a deletion
+  /// or lower a revision or acknowledgement. Incoming deletions always win.
   Future<void> storeFood(Food food) {
     final row = foodRow(food);
     return into(foodTable).insert(
@@ -242,9 +220,9 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Adds the trainee's own food on the phone and returns it, at revision
-  /// 1 and waiting to be sent (decision 31). Its ID is a UUIDv7, made here.
+  /// 1 and waiting to be sent (ADR-0020). Its ID is a UUIDv7, made here.
   /// A name not given is null. Throws an [ArgumentError] and saves nothing
-  /// when the server would refuse it (decision 38).
+  /// when the server would refuse it.
   Future<Food> addOwnFood({
     required String? nameAr,
     required String? nameEn,
@@ -275,8 +253,8 @@ class AppDatabase extends _$AppDatabase {
 
   /// Changes the own food [food] to the given values and returns it as
   /// stored. The revision rises by 1 and a refusal is cleared, so the food
-  /// is sent again (decision 31). Throws an [ArgumentError] and changes
-  /// nothing when the server would refuse the values (decision 38). A food
+  /// is sent again (ADR-0020). Throws an [ArgumentError] and changes
+  /// nothing when the server would refuse the values. A food
   /// that is deleted, which a pull can do meanwhile, doesn't change: it is
   /// returned as it is, with `deleted` true.
   Future<Food> changeOwnFood(
@@ -311,7 +289,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Marks the own food [id] deleted, raises its revision by 1, and returns
-  /// it as stored. The row stays, for the diary (decision 31). A food that
+  /// it as stored. The row stays, for the diary (ADR-0020). A food that
   /// is deleted already is returned as it is.
   Future<Food> deleteOwnFood(String id) => _writeOwnFood(
     id,
@@ -361,12 +339,8 @@ class AppDatabase extends _$AppDatabase {
   Stream<Set<String>> watchDeletedFoodIds() =>
       _deletedIds.watch().map((ids) => ids.toSet());
 
-  /// The own foods with a new food or change the server hasn't confirmed
-  /// and will be sent, in the order they were made. A deleted food isn't
-  /// one, except when it never reached the server: that one is created
-  /// first, so its entries are accepted, and its delete is in
-  /// [unsentOwnFoodDeletes] (decision 31). A change made after the last send
-  /// of a deleted food loses to the delete.
+  /// Pending, non-refused food writes in ID order. Includes deleted foods
+  /// awaiting their first confirmed creation (ADR-0020).
   Future<List<Food>> unsentOwnFoods() =>
       (select(foodTable)
             ..where(_ownFoodUnsent)
@@ -374,7 +348,7 @@ class AppDatabase extends _$AppDatabase {
           .get();
 
   /// The food [id] as it is now, when it is one of [unsentOwnFoods]; null
-  /// when a delete or a pull has taken it out of them since (decision 31).
+  /// when a delete or a pull has taken it out of them since (ADR-0020).
   Future<Food?> unsentOwnFood(String id) =>
       (select(foodTable)
             ..where((food) => food.id.equals(id) & _ownFoodUnsent(food)))
@@ -386,11 +360,7 @@ class AppDatabase extends _$AppDatabase {
       food.refused.not() &
       (food.deleted.not() | food.sentRevision.equals(0));
 
-  /// The deleted own foods whose delete the server hasn't confirmed, in the
-  /// order they were made: those the server has, or has refused. One that
-  /// never reached the server and isn't refused waits for [unsentOwnFoods]
-  /// to make it first, or a delete would answer 404 and leave its entries
-  /// refused (decision 31).
+  /// Pending food deletes in ID order after creation or refusal.
   Future<List<Food>> unsentOwnFoodDeletes() =>
       (select(foodTable)
             ..where(
@@ -402,10 +372,8 @@ class AppDatabase extends _$AppDatabase {
             ..orderBy([(food) => OrderingTerm.asc(food.id)]))
           .get();
 
-  /// The phone's foods whose Arabic or English name contains [query],
-  /// ignoring case, the trainee's own first, as the server ranks them,
-  /// without deleted ones. This is the search without a connection
-  /// (decision 20).
+  /// Active local matches by case-insensitive Arabic or English substring,
+  /// own foods first (ADR-0010).
   Future<List<Food>> searchStoredFoods(String query) async {
     final typed = query.toLowerCase();
     bool matches(String? name) =>
@@ -427,7 +395,7 @@ class AppDatabase extends _$AppDatabase {
   /// The phone's food with the barcode [code], or with its twin (see
   /// [barcodeTwins]). When several have it, the trainee's own wins over a
   /// catalog food, and of own foods the newest, which has the largest
-  /// UUIDv7 ID, as on the server (decision 40). A deleted food has none.
+  /// UUIDv7 ID, as on the server. A deleted food has none.
   /// Null when none has it.
   Future<Food?> findStoredFoodByBarcode(String code) =>
       (select(foodTable)
@@ -443,17 +411,17 @@ class AppDatabase extends _$AppDatabase {
           .getSingleOrNull();
 
   /// Logs [amount] of [food] into [meal] on [diaryDay]
-  /// (`YYYY-MM-DD`), with totals calculated on the phone (decision 33), and
+  /// (`YYYY-MM-DD`), with totals calculated on the phone (ADR-0019), and
   /// keeps the food for offline search. Both or neither are saved.
   ///
   /// The entry's ID is a UUIDv7, made here. [diaryDay] is the day the diary
-  /// shows, which can be before [loggedAt]'s (decision 34). Throws an
+  /// shows, which can be before [loggedAt]'s (ADR-0022). Throws an
   /// [ArgumentError] and saves nothing when the server would refuse the
   /// entry.
   ///
   /// An own food is logged as the phone stores it now, not as [food] was
   /// read earlier. When that row is deleted, nothing is saved and the
-  /// result is false (decision 31). True when the entry was saved.
+  /// result is false (ADR-0020). True when the entry was saved.
   Future<bool> logEntry({
     required Food food,
     required DiaryMeal meal,
@@ -498,7 +466,7 @@ class AppDatabase extends _$AppDatabase {
   /// unit fields, none for grams. The caller picks the grams per unit: the
   /// entry's own to change the count, the food's current one to change the
   /// unit. The totals are calculated from the entry's own values per 100 g,
-  /// not its food's current ones (decisions 21 and 30). The change raises
+  /// not its food's current ones (ADR-0011 and ADR-0019). The change raises
   /// the revision and clears a refusal, so the entry is sent again. Throws
   /// an [ArgumentError] and changes nothing when the server would refuse
   /// it. An entry sync removed meanwhile, because the server deleted it,
@@ -549,7 +517,7 @@ class AppDatabase extends _$AppDatabase {
 
   /// Moves an entry to [diaryDay] (`YYYY-MM-DD`), in the same meal. Only
   /// its diary day changes. Like a change, it raises the revision and
-  /// clears a refusal, so the entry is sent again (decision 34). Moving an
+  /// clears a refusal, so the entry is sent again (ADR-0022). Moving an
   /// entry to the day it is on changes nothing.
   Future<void> moveEntry(String entryId, String diaryDay) =>
       (update(foodLogEntryTable)..where(
@@ -575,13 +543,8 @@ class AppDatabase extends _$AppDatabase {
             ]))
           .get();
 
-  /// The [unsentEntries] that can be sent now: not those of an own food
-  /// with a change the server hasn't confirmed, refused or not, since the
-  /// server would refuse an entry of a food it doesn't have. They wait for
-  /// a later run. A food the server has, even with an unsent delete, doesn't
-  /// make them wait: the server accepts entries of the trainee's deleted
-  /// foods (decision 31). A deleted entry goes all the same: a delete
-  /// doesn't need its food.
+  /// Pending entries except those awaiting food creation or an active food
+  /// edit, including refused food changes. Entry deletes never wait.
   Future<List<FoodLogEntry>> entriesToSend() {
     final foodWaits = existsQuery(
       select(foodTable)..where(

@@ -60,7 +60,7 @@ def adjusted_custom(profile: ProfileSnapshot, custom: CustomTargets) -> dict[str
     """Raise an older custom target to the current minimum and fill its macros.
 
     Calories at or above the minimum come back as they are; otherwise they become
-    the minimum and the macros are refit (decision 37).
+    the minimum and the macros are refit.
     """
     minimum = calorie_minimum(profile.sex)
     if custom.calories >= minimum:
