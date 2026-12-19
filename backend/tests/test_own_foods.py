@@ -1,27 +1,38 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from ghbot.config import Settings
+from ghbot.foods.application import delete_own_food
+
+CATALOG_BARCODE = "2999000000668"
 
 
 @pytest.fixture
-def catalog_food():
+def engine():
     engine = create_engine(Settings().database_url.get_secret_value())
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def catalog_food(engine):
     food_id = uuid7()
     with engine.begin() as connection:
         connection.execute(
-            text("""INSERT INTO foods (id, name_ar, source, source_id, calories,
+            text("""INSERT INTO foods (id, name_ar, source, source_id, barcode, calories,
                  protein, carbs, fat) VALUES (:id, 'طعام عام', 'regional', :source_id,
-                 100, 1, 2, 3)"""),
-            {"id": food_id, "source_id": str(food_id)},
+                 :barcode, 100, 1, 2, 3)"""),
+            {"id": food_id, "source_id": str(food_id), "barcode": CATALOG_BARCODE},
         )
     yield str(food_id)
     with engine.begin() as connection:
         connection.execute(text("DELETE FROM foods WHERE id = :id"), {"id": food_id})
-    engine.dispose()
 
 
 def own_food(**changes):
@@ -57,6 +68,7 @@ def test_create_replace_and_stale_revision_return_stored_food(client, auth_heade
         "barcode": "12345678",
         "own": True,
         "revision": 1,
+        "deleted": False,
     }
     newer = client.put(
         url, headers=headers, json=own_food(revision=2, name_en="Hummus")
@@ -124,6 +136,163 @@ def test_catalog_and_other_trainees_ids_cannot_be_replaced(
     )
     assert catalog_row() == catalog_before
     assert catalog_before["revision"] == 0
+
+
+def test_delete_keeps_an_own_food_and_can_be_repeated(client, auth_headers):
+    headers = auth_headers()
+    url = f"/me/foods/{uuid7()}"
+    created = client.put(url, headers=headers, json=own_food())
+    assert created.status_code == 201
+
+    for _ in range(2):
+        deleted = client.delete(url, headers=headers)
+        assert deleted.status_code == 204
+        assert deleted.content == b""
+
+    stored = client.put(url, headers=headers, json=own_food())
+    assert stored.status_code == 200
+    assert stored.json() == {**created.json(), "deleted": True}
+
+
+def test_delete_still_deletes_a_food_created_while_it_runs(
+    client, auth_headers, engine, monkeypatch
+):
+    user_id = UUID(client.get("/me", headers=auth_headers()).json()["id"])
+    food_id = uuid7()
+
+    async def delete():
+        async_engine = create_async_engine(Settings().database_url.get_secret_value())
+        sessions = async_sessionmaker(async_engine, expire_on_commit=False)
+        try:
+            async with sessions() as session:
+                scalar = session.scalar
+                first_call = True
+
+                async def scalar_with_concurrent_create(statement):
+                    nonlocal first_call
+                    result = await scalar(statement)
+                    if first_call:
+                        first_call = False
+                        assert result is None
+                        with engine.begin() as connection:
+                            connection.execute(
+                                text("""
+                                    INSERT INTO foods
+                                        (id, name_en, source, owner_id, calories,
+                                         protein, carbs, fat, revision)
+                                    VALUES (:id, 'x', 'trainee', :owner, 1, 1, 1, 1, 1)
+                                """),
+                                {"id": food_id, "owner": user_id},
+                            )
+                    return result
+
+                monkeypatch.setattr(session, "scalar", scalar_with_concurrent_create)
+                await delete_own_food(session, user_id, food_id)
+        finally:
+            await async_engine.dispose()
+
+    try:
+        asyncio.run(delete())
+        with engine.connect() as connection:
+            deleted = connection.execute(
+                text("SELECT deleted FROM foods WHERE id = :id"), {"id": food_id}
+            ).scalar_one()
+        assert deleted is True
+    finally:
+        with engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM foods WHERE id = :id"), {"id": food_id}
+            )
+
+
+def test_delete_unknown_food_returns_404(client, auth_headers):
+    response = client.delete(f"/me/foods/{uuid7()}", headers=auth_headers())
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Food not found"}
+
+
+def test_cannot_delete_catalog_or_another_trainees_food(
+    client, auth_headers, catalog_food
+):
+    owner, other = auth_headers(), auth_headers()
+    own_id = str(uuid7())
+    url = f"/me/foods/{own_id}"
+    assert client.put(url, headers=owner, json=own_food()).status_code == 201
+
+    for food_id in (catalog_food, own_id):
+        response = client.delete(f"/me/foods/{food_id}", headers=other)
+        assert response.status_code == 409
+        assert response.json() == {"detail": "Food ID is not owned"}
+
+    assert client.put(url, headers=owner, json=own_food()).json()["deleted"] is False
+
+
+def test_database_rejects_a_deleted_catalog_food(engine, catalog_food):
+    with (
+        pytest.raises(IntegrityError, match="foods_deleted_own"),
+        engine.begin() as connection,
+    ):
+        connection.execute(
+            text("UPDATE foods SET deleted = true WHERE id = :id"),
+            {"id": catalog_food},
+        )
+
+
+def test_delete_is_final_against_a_higher_revision(client, auth_headers):
+    headers = auth_headers()
+    url = f"/me/foods/{uuid7()}"
+    created = client.put(url, headers=headers, json=own_food())
+    assert created.status_code == 201
+    assert client.delete(url, headers=headers).status_code == 204
+
+    late = client.put(
+        url,
+        headers=headers,
+        json=own_food(revision=2, name_en="Renamed", calories=200),
+    )
+
+    assert late.status_code == 200
+    assert late.json() == {**created.json(), "deleted": True}
+
+
+def test_delete_hides_an_own_food_from_search_and_barcode(client, auth_headers):
+    headers = auth_headers()
+    food_id = str(uuid7())
+    url = f"/me/foods/{food_id}"
+    code = "2999000000669"
+    assert (
+        client.put(url, headers=headers, json=own_food(barcode=code)).status_code == 201
+    )
+
+    def search():
+        return client.get("/foods", headers=headers, params={"q": "Home hummus"})
+
+    assert food_id in {food["id"] for food in search().json()}
+    barcode_url = f"/foods/barcode/{code}"
+    assert client.get(barcode_url, headers=headers).json()["id"] == food_id
+    assert client.delete(url, headers=headers).status_code == 204
+
+    assert food_id not in {food["id"] for food in search().json()}
+    assert client.get(barcode_url, headers=headers).status_code == 404
+
+
+def test_barcode_falls_back_to_catalog_after_deleting_the_own_food(
+    client, auth_headers, catalog_food
+):
+    headers = auth_headers()
+    food_id = str(uuid7())
+    url = f"/me/foods/{food_id}"
+    created = client.put(url, headers=headers, json=own_food(barcode=CATALOG_BARCODE))
+    assert created.status_code == 201
+    barcode_url = f"/foods/barcode/{CATALOG_BARCODE}"
+    assert client.get(barcode_url, headers=headers).json()["id"] == food_id
+    assert client.delete(url, headers=headers).status_code == 204
+
+    response = client.get(barcode_url, headers=headers)
+
+    assert response.status_code == 200
+    assert response.json()["id"] == catalog_food
 
 
 @pytest.mark.parametrize(

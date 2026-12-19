@@ -344,6 +344,20 @@ class AppLocalizationsAr extends AppLocalizations {
   String get newFood => 'طعام جديد';
 
   @override
+  String get editFood => 'تعديل الطعام';
+
+  @override
+  String get changeKeepsEntries =>
+      'ما سجّلته من قبل بهذا الطعام يبقى بقيمه القديمة.';
+
+  @override
+  String get deleteFoodBody =>
+      'لن يظهر هذا الطعام في البحث ولا عند مسح الباركود. ما سجّلته منه من قبل يبقى في يومياتك كما هو. لا يمكن التراجع عن الحذف.';
+
+  @override
+  String get changeFoodTooltip => 'تعديل';
+
+  @override
   String get nameInArabic => 'الاسم بالعربية';
 
   @override
@@ -629,7 +643,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get delete => 'حذف';
 
   @override
-  String deleteEntryTitle(String food) {
+  String deleteConfirmationTitle(String food) {
     return 'حذف $food؟';
   }
 

@@ -12,7 +12,10 @@ final english = lookupAppLocalizations(const Locale('en'));
 
 /// Opens the form from a home screen on an in-memory database. Returns the
 /// database and what the form closed with.
-Future<(AppDatabase, List<Food?>)> _pumpForm(WidgetTester tester) async {
+Future<(AppDatabase, List<Food?>)> _pumpForm(
+  WidgetTester tester, {
+  bool change = false,
+}) async {
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = 2.75;
   addTearDown(tester.view.reset);
@@ -24,6 +27,19 @@ Future<(AppDatabase, List<Food?>)> _pumpForm(WidgetTester tester) async {
   );
   addTearDown(database.close);
   final closedWith = <Food?>[];
+  final food = change
+      ? await database.addOwnFood(
+          nameAr: 'معمول بالتمر',
+          nameEn: 'Date maamoul',
+          per100g: const Nutrients(
+            calories: 4420,
+            protein: 56,
+            carbs: 640,
+            fat: 182,
+          ),
+          barcode: '6251003451205',
+        )
+      : null;
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -35,7 +51,8 @@ Future<(AppDatabase, List<Food?>)> _pumpForm(WidgetTester tester) async {
             await Navigator.push<Food>(
               context,
               MaterialPageRoute(
-                builder: (_) => OwnFoodFormScreen(database: database),
+                builder: (_) =>
+                    OwnFoodFormScreen(database: database, food: food),
               ),
             ),
           ),
@@ -117,5 +134,108 @@ void main() {
 
     await _type(tester, 'nameEn', 'x' * 81);
     expect(find.text(english.errorFoodName), findsOneWidget);
+  });
+
+  testWidgets('Changing an own food starts from its values, and Save '
+      'keeps the new ones for sending', (tester) async {
+    final (database, closedWith) = await _pumpForm(tester, change: true);
+    expect(find.text(english.editFood), findsOneWidget);
+    String typed(String key) =>
+        tester.widget<TextField>(find.byKey(ValueKey(key))).controller!.text;
+    expect(
+      [
+        for (final key in [
+          'nameAr',
+          'nameEn',
+          'barcode',
+          'calories',
+          'protein',
+          'carbs',
+          'fat',
+        ])
+          typed(key),
+      ],
+      [
+        'معمول بالتمر',
+        'Date maamoul',
+        '6251003451205',
+        '442',
+        '5.6',
+        '64',
+        '18.2',
+      ],
+    );
+
+    await _type(tester, 'calories', '450');
+    await _save(tester);
+
+    final stored = (await database.unsentOwnFoods()).single;
+    expect([stored.revision, stored.per100g.calories], [2, 4500]);
+    expect(closedWith.single?.id, stored.id);
+    expect(find.text(english.editFood), findsNothing);
+  });
+
+  testWidgets('A change the server would refuse shows what to fix and '
+      'keeps the food as it was', (tester) async {
+    final (database, closedWith) = await _pumpForm(tester, change: true);
+
+    await _type(tester, 'calories', '900.1');
+    await _save(tester);
+
+    expect(find.text(english.errorCaloriesPer100g), findsOneWidget);
+    expect(closedWith, isEmpty);
+    final stored = (await database.select(database.foodTable).get()).single;
+    expect([stored.revision, stored.per100g.calories], [1, 4420]);
+  });
+
+  testWidgets('Delete asks first: Cancel keeps the food, Delete marks it '
+      'deleted and closes with it', (tester) async {
+    final (database, closedWith) = await _pumpForm(tester, change: true);
+    final inDialog = find.byType(AlertDialog);
+
+    await tester.tap(find.text(english.delete));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(english.deleteConfirmationTitle('Date maamoul')),
+      findsOne,
+    );
+    expect(find.text(english.deleteFoodBody), findsOne);
+    await tester.tap(
+      find.descendant(of: inDialog, matching: find.text(english.cancel)),
+    );
+    await tester.pumpAndSettle();
+    expect(inDialog, findsNothing);
+    expect(find.text(english.editFood), findsOneWidget);
+    expect(
+      (await database.select(database.foodTable).get()).single.deleted,
+      false,
+    );
+
+    await tester.tap(find.text(english.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: inDialog, matching: find.text(english.delete)),
+    );
+    await tester.pumpAndSettle();
+
+    final stored = (await database.select(database.foodTable).get()).single;
+    expect([stored.deleted, stored.revision], [true, 2]);
+    expect(closedWith.single?.deleted, true);
+    expect(find.text(english.editFood), findsNothing);
+  });
+
+  testWidgets('two taps on Save before the next frame change the food once', (
+    tester,
+  ) async {
+    final (database, closedWith) = await _pumpForm(tester, change: true);
+
+    await _type(tester, 'calories', '450');
+    await tester.tap(find.text(english.save));
+    await tester.tap(find.text(english.save));
+    await tester.pumpAndSettle();
+
+    final stored = (await database.select(database.foodTable).get()).single;
+    expect([stored.revision, stored.per100g.calories], [2, 4500]);
+    expect(closedWith.map((food) => food?.revision), [2]);
   });
 }

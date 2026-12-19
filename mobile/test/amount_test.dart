@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/drift.dart' show DatabaseConnection, OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -11,6 +11,7 @@ import 'package:ghbot/food_log/amount_screen.dart';
 import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
+import 'package:ghbot/foods/own_food_form_screen.dart';
 import 'package:ghbot/l10n/app_localizations.dart';
 
 import 'fake_backend.dart';
@@ -52,7 +53,7 @@ class _SlowDatabase extends AppDatabase {
   final save = Completer<void>();
 
   @override
-  Future<void> logEntry({
+  Future<bool> logEntry({
     required Food food,
     required DiaryMeal meal,
     required EntryAmount amount,
@@ -60,12 +61,62 @@ class _SlowDatabase extends AppDatabase {
     required DateTime loggedAt,
   }) async {
     await save.future;
-    await super.logEntry(
+    return super.logEntry(
       food: food,
       meal: meal,
       amount: amount,
       diaryDay: diaryDay,
       loggedAt: loggedAt,
+    );
+  }
+}
+
+/// A database whose stores of a food wait for [hold], once it is set.
+class _HeldStoreDatabase extends AppDatabase {
+  _HeldStoreDatabase()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  Completer<void>? hold;
+
+  @override
+  Future<void> storeFood(Food food) async {
+    await hold?.future;
+    return super.storeFood(food);
+  }
+}
+
+/// A database whose change of an own food waits for [gate].
+class _HeldChangeDatabase extends AppDatabase {
+  _HeldChangeDatabase()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  final gate = Completer<void>();
+
+  @override
+  Future<Food> changeOwnFood(
+    Food food, {
+    required String? nameAr,
+    required String? nameEn,
+    required Nutrients per100g,
+    required String? barcode,
+  }) async {
+    await gate.future;
+    return super.changeOwnFood(
+      food,
+      nameAr: nameAr,
+      nameEn: nameEn,
+      per100g: per100g,
+      barcode: barcode,
     );
   }
 }
@@ -385,6 +436,254 @@ void main() {
       );
     });
   }
+
+  group('an own food', () {
+    Future<Food> addDates(AppDatabase database) => database.addOwnFood(
+      nameAr: null,
+      nameEn: 'Date maamoul',
+      per100g: const Nutrients(
+        calories: 4420,
+        protein: 56,
+        carbs: 640,
+        fat: 182,
+      ),
+      barcode: null,
+    );
+
+    testWidgets('has an edit icon; a catalog food does not', (tester) async {
+      final database = _memoryDatabase();
+      await _pumpAmount(tester, database);
+      expect(find.byTooltip(english.changeFoodTooltip), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await _pumpAmount(tester, database, food: await addDates(database));
+      expect(find.byTooltip(english.changeFoodTooltip), findsOne);
+    });
+
+    testWidgets('changed, it logs the new values and the entries logged '
+        'before keep the old ones', (tester) async {
+      final database = _memoryDatabase();
+      final dates = await addDates(database);
+      await database.logEntry(
+        food: dates,
+        meal: const DiaryMeal(Meal.lunch),
+        amount: const EntryAmount.grams(1000),
+        diaryDay: '2026-11-22',
+        loggedAt: DateTime.utc(2026, 11, 22, 12),
+      );
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('calories')), '450');
+      await tester.tap(find.text(english.save));
+      await tester.pumpAndSettle();
+
+      expect(find.text(english.caloriesPer100g('450')), findsOne);
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pumpAndSettle();
+
+      expect(closedWith, [true]);
+      final entries = await (database.select(
+        database.foodLogEntryTable,
+      )..orderBy([(entry) => OrderingTerm.asc(entry.diaryDay)])).get();
+      expect(
+        [for (final entry in entries) entry.per100g.calories],
+        [4420, 4500],
+      );
+    });
+
+    testWidgets('changed after Back, it still shows and logs the saved '
+        'values at the same grams', (tester) async {
+      final database = _HeldChangeDatabase();
+      addTearDown(database.close);
+      final dates = await addDates(database);
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+      await tester.enterText(find.byType(TextField), '237.5');
+
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('calories')), '200');
+      await tester.tap(find.text(english.save));
+      await tester.pump();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      database.gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text(english.caloriesPer100g('200')), findsOne);
+      expect(find.text('475'), findsOne);
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pumpAndSettle();
+      expect(closedWith, [true]);
+      final entry = await database
+          .select(database.foodLogEntryTable)
+          .getSingle();
+      expect(
+        [entry.grams, entry.per100g.calories, entry.totals.calories],
+        [2375, 2000, 4750],
+      );
+    });
+
+    testWidgets("a food the server sent, not on the phone yet, changes under "
+        'its ID, and the typed grams stay', (tester) async {
+      final database = _memoryDatabase();
+      final sent = Food(
+        id: 'sent-dates',
+        nameAr: null,
+        nameEn: 'Date maamoul',
+        per100g: const Nutrients(
+          calories: 4420,
+          protein: 56,
+          carbs: 640,
+          fat: 182,
+        ),
+        own: true,
+        revision: 1,
+        sentRevision: 1,
+      );
+      final closedWith = await _pumpAmount(tester, database, food: sent);
+      await tester.enterText(find.byType(TextField), '237.5');
+
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const ValueKey('calories')), '200');
+      await tester.tap(find.text(english.save));
+      await tester.pumpAndSettle();
+
+      final stored = await database.select(database.foodTable).getSingle();
+      expect(
+        [stored.id, stored.revision, stored.per100g.calories],
+        ['sent-dates', 2, 2000],
+      );
+      expect(find.text('237.5'), findsOne);
+      expect(find.text('475'), findsOne);
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pumpAndSettle();
+      expect(closedWith, [true]);
+      final entry = await database
+          .select(database.foodLogEntryTable)
+          .getSingle();
+      expect(
+        [entry.grams, entry.per100g.calories, entry.totals.calories],
+        [2375, 2000, 4750],
+      );
+    });
+
+    testWidgets('deleted by a pull while open, Log closes the screen and '
+        'logs nothing', (tester) async {
+      final database = _memoryDatabase();
+      final dates = await addDates(database);
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+
+      await database.storeFood(
+        Food(
+          id: dates.id,
+          nameAr: dates.nameAr,
+          nameEn: dates.nameEn,
+          per100g: dates.per100g,
+          own: true,
+          revision: 2,
+          sentRevision: 2,
+          deleted: true,
+        ),
+      );
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pumpAndSettle();
+
+      expect(closedWith, [null]);
+      expect(find.byType(AmountScreen), findsNothing);
+      expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
+    });
+
+    testWidgets('deleted, the screen closes and logs nothing', (tester) async {
+      final database = _memoryDatabase();
+      final closedWith = await _pumpAmount(
+        tester,
+        database,
+        food: await addDates(database),
+      );
+
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(english.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(english.delete),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(closedWith, [null]);
+      expect(find.byType(AmountScreen), findsNothing);
+      expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
+    });
+  });
+
+  group('an own food, edit and Log together', () {
+    final dates = Food(
+      id: 'dates',
+      nameAr: null,
+      nameEn: 'Date maamoul',
+      per100g: const Nutrients(
+        calories: 4420,
+        protein: 56,
+        carbs: 640,
+        fat: 182,
+      ),
+      own: true,
+      revision: 1,
+      sentRevision: 1,
+    );
+
+    testWidgets('two taps on edit while it prepares open one form, and '
+        'deleting there closes the step', (tester) async {
+      final database = _HeldStoreDatabase();
+      addTearDown(database.close);
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+
+      database.hold = Completer();
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      database.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(OwnFoodFormScreen), findsOne);
+
+      await tester.tap(find.text(english.delete));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text(english.delete),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(closedWith, [null]);
+      expect(find.byType(AmountScreen), findsNothing);
+      expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
+    });
+
+    testWidgets('an edit tap while Log is pending opens nothing, and Log '
+        'finishes', (tester) async {
+      final database = _SlowDatabase();
+      addTearDown(database.close);
+      final closedWith = await _pumpAmount(tester, database, food: dates);
+
+      await tester.tap(find.text(english.logButton(english.mealName('lunch'))));
+      await tester.pump();
+      await tester.tap(find.byTooltip(english.changeFoodTooltip));
+      await tester.pumpAndSettle();
+      expect(find.byType(OwnFoodFormScreen), findsNothing);
+
+      database.save.complete();
+      await tester.pumpAndSettle();
+      expect(closedWith, [true]);
+    });
+  });
 
   testWidgets('adds the entry to the chosen meal on the diary day it was '
       'opened for, and closes', (tester) async {

@@ -87,6 +87,8 @@ async def put_entry(
 ) -> tuple[FoodLogEntry, bool]:
     """Write a newer owned entry, or return the stored row unchanged.
 
+    The food can be a catalog food or the caller's own food, including one
+    the caller has deleted (decision 31).
     The flag is true when the row was created.
     """
     food_id = values["food_id"]

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
@@ -50,6 +51,59 @@ class _SlowDatabase extends AppDatabase {
   Future<EntryAmount?> lastAmount(String foodId) async {
     await lookup.future;
     return super.lastAmount(foodId);
+  }
+}
+
+/// A database whose stores of a food wait for [hold], once it is set.
+class _HeldStoreDatabase extends AppDatabase {
+  _HeldStoreDatabase()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  Completer<void>? hold;
+
+  @override
+  Future<void> storeFood(Food food) async {
+    await hold?.future;
+    return super.storeFood(food);
+  }
+}
+
+/// A database where a pull stores the delete of [deleted] between the
+/// search's read of the matching foods and its read of the deleted IDs.
+class _DeleteBetweenReads extends AppDatabase {
+  _DeleteBetweenReads()
+    : super(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+
+  Food? deleted;
+
+  @override
+  Future<Set<String>> deletedFoodIds() async {
+    if (deleted case final food?) {
+      deleted = null;
+      await storeFood(
+        Food(
+          id: food.id,
+          nameAr: food.nameAr,
+          nameEn: food.nameEn,
+          per100g: food.per100g,
+          own: true,
+          revision: food.revision,
+          sentRevision: food.revision,
+          deleted: true,
+        ),
+      );
+    }
+    return super.deletedFoodIds();
   }
 }
 
@@ -129,6 +183,7 @@ const _yogurtJson = {
   'density': null,
   'barcode': null,
   'own': false,
+  'deleted': false,
   'revision': 0,
 };
 
@@ -372,17 +427,289 @@ void main() {
     final (database, _, foodsApi) = await _pumpSearch(tester, backend);
     final yogurt = await _addYogurt(database);
     await foodsApi.send(database, yogurt);
-    // #66 will change own foods; until then the test writes the change.
-    await database.customStatement(
-      "UPDATE foods SET name_en = 'Home yogurt, thick', revision = 2, "
-      'refused = 1',
+    final thick = await database.changeOwnFood(
+      yogurt,
+      nameAr: yogurt.nameAr,
+      nameEn: 'Home yogurt, thick',
+      per100g: yogurt.per100g,
+      barcode: null,
     );
+    backend.intercept = (request) => request.method == 'PUT'
+        ? http.Response(
+            jsonEncode({
+              'detail': [
+                {'type': 'value_error'},
+              ],
+            }),
+            422,
+          )
+        : null;
+    await foodsApi.send(database, thick);
+    backend.intercept = null;
 
     await _search(tester, 'yogurt');
 
     expect(_tile('Home yogurt, thick'), findsOne);
     expect(find.text('Home yogurt'), findsNothing);
     expect(tinted(tester, 'Home yogurt, thick'), isTrue);
+  });
+
+  testWidgets("online, an own food deleted between the search's two local "
+      'reads shows neither its old name nor its waiting change', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final database = _DeleteBetweenReads();
+    final (_, _, foodsApi) = await _pumpSearch(
+      tester,
+      backend,
+      database: database,
+    );
+    final yogurt = await _addYogurt(database);
+    await foodsApi.send(database, yogurt);
+    await database.changeOwnFood(
+      yogurt,
+      nameAr: yogurt.nameAr,
+      nameEn: 'Home yogurt, thick',
+      per100g: yogurt.per100g,
+      barcode: null,
+    );
+    database.deleted = yogurt;
+
+    await _search(tester, 'yogurt');
+
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Home yogurt, thick'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+  });
+
+  testWidgets("online, an own food deleted on the phone doesn't show while "
+      "the server still has it", (tester) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, _, foodsApi) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await foodsApi.send(database, yogurt);
+    await database.deleteOwnFood(yogurt.id);
+
+    await _search(tester, 'yogurt');
+
+    expect(backend.ownFoods[yogurt.id], containsPair('deleted', false));
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+  });
+
+  /// The edit icon on the tile of [name].
+  Finder editIcon(String name) => find.descendant(
+    of: _tile(name),
+    matching: find.byTooltip(english.changeFoodTooltip),
+  );
+
+  testWidgets('only own foods have the edit icon, in results and in recent '
+      'foods; tapping it opens the form and chooses nothing', (tester) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, chosen, _) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await database.logEntry(
+      food: yogurt,
+      meal: const DiaryMeal(Meal.lunch),
+      amount: const EntryAmount.grams(1000),
+      diaryDay: '2026-11-23',
+      loggedAt: DateTime.utc(2026, 11, 23, 12),
+    );
+    await tester.pumpAndSettle();
+    expect(editIcon('Home yogurt'), findsOne);
+
+    await _search(tester, 'yogurt');
+    expect(editIcon('Home yogurt'), findsOne);
+    expect(editIcon('Yogurt'), findsNothing);
+
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.pumpAndSettle();
+    expect(find.text(english.editFood), findsOne);
+    expect(chosen, isEmpty);
+  });
+
+  testWidgets('changing an own food from a result shows its new name in the '
+      'results', (tester) async {
+    final backend = FakeBackend();
+    final (database, _, _) = await _pumpSearch(tester, backend);
+    await _addYogurt(database);
+    await _search(tester, 'yogurt');
+
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nameEn')),
+      'Thick yogurt',
+    );
+    await tester.tap(find.text(english.save));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Thick yogurt'), findsOne);
+  });
+
+  testWidgets('deleting an own food from a result removes it from the '
+      'results and from recent foods', (tester) async {
+    final backend = FakeBackend();
+    final (database, _, _) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await database.logEntry(
+      food: yogurt,
+      meal: const DiaryMeal(Meal.lunch),
+      amount: const EntryAmount.grams(1000),
+      diaryDay: '2026-11-23',
+      loggedAt: DateTime.utc(2026, 11, 23, 12),
+    );
+    await _search(tester, 'yogurt');
+    expect(_tile('Home yogurt'), findsOne);
+
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(english.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text(english.delete),
+      ),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(_tile('Home yogurt'), findsNothing);
+
+    await tester.tap(find.byTooltip(english.clearSearch));
+    await tester.pumpAndSettle();
+    expect(_tile('Home yogurt'), findsNothing);
+  });
+
+  testWidgets('two taps on an edit icon while the food is stored open one '
+      'form, and one Back returns to the search', (tester) async {
+    final database = _HeldStoreDatabase();
+    addTearDown(database.close);
+    await _pumpSearch(tester, FakeBackend(), database: database);
+    await _addYogurt(database);
+    await _search(tester, 'yogurt');
+
+    database.hold = Completer();
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.tap(editIcon('Home yogurt'));
+    database.hold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(english.editFood), findsOne);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text(english.editFood), findsNothing);
+    expect(find.byType(FoodSearchScreen), findsOne);
+  });
+
+  testWidgets('a result deleted on the phone is gone before the refresh '
+      'answers, and a catalog result stays', (tester) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, _, _) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await _search(tester, 'yogurt');
+    expect(_tile('Home yogurt'), findsOne);
+
+    backend.holdSearches['yogurt'] = Completer();
+    await database.deleteOwnFood(yogurt.id);
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+    backend.holdSearches['yogurt']!.complete();
+    await tester.pumpAndSettle();
+    expect(_tile('Yogurt'), findsOne);
+  });
+
+  testWidgets('a result a pull deleted is gone without typing again', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, _, _) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await _search(tester, 'yogurt');
+
+    await database.storeFood(
+      Food(
+        id: yogurt.id,
+        nameAr: yogurt.nameAr,
+        nameEn: yogurt.nameEn,
+        per100g: yogurt.per100g,
+        own: true,
+        revision: 2,
+        sentRevision: 2,
+        deleted: true,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+  });
+
+  testWidgets("online, the server's old copy of an own food renamed away "
+      'from the query is not shown; the catalog food is', (tester) async {
+    final backend = FakeBackend()..foods = [_yogurtJson];
+    final (database, _, foodsApi) = await _pumpSearch(tester, backend);
+    final yogurt = await _addYogurt(database);
+    await foodsApi.send(database, yogurt);
+    await database.changeOwnFood(
+      yogurt,
+      nameAr: null,
+      nameEn: 'Apple',
+      per100g: yogurt.per100g,
+      barcode: null,
+    );
+
+    await _search(tester, 'yogurt');
+
+    expect(backend.ownFoods[yogurt.id], containsPair('name_en', 'Home yogurt'));
+    expect(_tile('Home yogurt'), findsNothing);
+    expect(_tile('Apple'), findsNothing);
+    expect(_tile('Yogurt'), findsOne);
+  });
+
+  testWidgets('saving a food before the typing delay ends asks the server '
+      'once, and shows it', (tester) async {
+    final backend = FakeBackend();
+    final (database, _, _) = await _pumpSearch(tester, backend);
+
+    await tester.enterText(find.byType(TextField), 'yogurt');
+    await tester.pump(const Duration(milliseconds: 100));
+    await _addYogurt(database);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    expect(backend.requestsTo('GET', '/foods'), hasLength(1));
+    expect(_tile('Home yogurt'), findsOne);
+  });
+
+  testWidgets("an own food the server sent, not on the phone yet, changes "
+      'under its ID from a result', (tester) async {
+    final backend = FakeBackend();
+    final other = _memoryDatabase();
+    final yogurt = await _addYogurt(other);
+    final (database, _, foodsApi) = await _pumpSearch(tester, backend);
+    await foodsApi.send(other, yogurt);
+    expect(await database.select(database.foodTable).get(), isEmpty);
+    await _search(tester, 'yogurt');
+
+    await tester.tap(editIcon('Home yogurt'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('nameEn')),
+      'Thick yogurt',
+    );
+    await tester.tap(find.text(english.save));
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+    final stored = await database.select(database.foodTable).getSingle();
+    expect(
+      [stored.id, stored.nameEn, stored.revision],
+      [yogurt.id, 'Thick yogurt', 2],
+    );
+    expect(_tile('Thick yogurt'), findsOne);
   });
 
   group('adding a food', () {

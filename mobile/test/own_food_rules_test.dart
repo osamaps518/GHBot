@@ -2,6 +2,8 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghbot/core/database.dart';
+import 'package:ghbot/food_log/entry.dart';
+import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
 
 typedef _OwnFood = ({
@@ -159,6 +161,146 @@ void main() {
       );
 
       expect(await database.select(database.foodTable).get(), isEmpty);
+    });
+  });
+  group('changing and deleting an own food', () {
+    late AppDatabase database;
+
+    setUp(() {
+      database = AppDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+    });
+    tearDown(() => database.close());
+
+    Future<Food> addHummus() {
+      final food = _hummus();
+      return database.addOwnFood(
+        nameAr: food.nameAr,
+        nameEn: food.nameEn,
+        per100g: food.per100g,
+        barcode: food.barcode,
+      );
+    }
+
+    Future<Food> change(Food food, _OwnFood values) => database.changeOwnFood(
+      food,
+      nameAr: values.nameAr,
+      nameEn: values.nameEn,
+      per100g: values.per100g,
+      barcode: values.barcode,
+    );
+
+    Future<Food> stored() async =>
+        (await database.select(database.foodTable).get()).single;
+
+    Future<void> logHummus(Food food) => database.logEntry(
+      food: food,
+      meal: const DiaryMeal(Meal.lunch),
+      amount: const EntryAmount.grams(500),
+      diaryDay: '2026-11-23',
+      loggedAt: DateTime.utc(2026, 11, 23, 10),
+    );
+
+    test('a change raises the revision, clears a refusal, and waits to be '
+        'sent', () async {
+      final food = await addHummus();
+      await database.customStatement(
+        'UPDATE foods SET sent_revision = 1, refused = 1',
+      );
+
+      final changed = await change(
+        food,
+        _hummus(nameEn: 'Hummus', calories: 1800, barcode: null),
+      );
+
+      expect(
+        [changed.revision, changed.sentRevision, changed.refused],
+        [2, 1, false],
+      );
+      expect(
+        [changed.nameEn, changed.per100g.calories, changed.barcode],
+        ['Hummus', 1800, null],
+      );
+      expect((await stored()).per100g.calories, 1800);
+      expect(await database.unsentOwnFoods(), hasLength(1));
+    });
+
+    test('a change the server would refuse saves nothing', () async {
+      final food = await addHummus();
+
+      await expectLater(
+        change(food, _hummus(nameAr: null, nameEn: null)),
+        throwsArgumentError,
+      );
+
+      final kept = await stored();
+      expect([kept.revision, kept.nameEn], [1, 'Home hummus']);
+    });
+
+    test(
+      "a change doesn't touch a food deleted meanwhile, and says so",
+      () async {
+        final food = await addHummus();
+        await database.deleteOwnFood(food.id);
+
+        final changed = await change(food, _hummus(calories: 1800));
+
+        expect([changed.deleted, changed.revision], [true, 2]);
+        expect((await stored()).per100g.calories, 1700);
+      },
+    );
+
+    test('a delete raises the revision and waits to be sent; the row '
+        'stays', () async {
+      final food = await addHummus();
+
+      final deleted = await database.deleteOwnFood(food.id);
+
+      expect([deleted.deleted, deleted.revision], [true, 2]);
+      expect(await database.deletedFoodIds(), {food.id});
+      expect(await stored(), isA<Food>());
+    });
+
+    test('deleting twice raises the revision once', () async {
+      final food = await addHummus();
+      await database.deleteOwnFood(food.id);
+
+      final again = await database.deleteOwnFood(food.id);
+
+      expect(again.revision, 2);
+    });
+
+    test('a change and a delete each send ownFoodSaved', () async {
+      final food = await addHummus();
+      var saves = 0;
+      final listening = database.ownFoodSaved.listen((_) => saves++);
+      addTearDown(listening.cancel);
+
+      await change(food, _hummus(calories: 1800));
+      await database.deleteOwnFood(food.id);
+      await pumpEventQueue();
+
+      expect(saves, 2);
+    });
+
+    test('a deleted food is out of offline search, barcode lookup and recent '
+        'foods, and its entries stay in the diary with their own values and '
+        "the food's last name", () async {
+      final food = await addHummus();
+      await logHummus(food);
+      final renamed = await change(food, _hummus(nameEn: 'Hummus'));
+      await database.deleteOwnFood(renamed.id);
+
+      expect(await database.searchStoredFoods('hummus'), isEmpty);
+      expect(await database.findStoredFoodByBarcode('12345678'), isNull);
+      expect(await database.watchRecentFoods().first, isEmpty);
+      final logged = (await database.watchDiaryDay('2026-11-23').first).single;
+      expect(logged.entry.per100g.calories, 1700);
+      expect(logged.food.name('en'), 'Hummus');
     });
   });
 }

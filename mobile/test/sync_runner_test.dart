@@ -14,6 +14,7 @@ import 'package:ghbot/auth/auth_session.dart';
 import 'package:ghbot/core/api_client.dart';
 import 'package:ghbot/core/database.dart';
 import 'package:ghbot/core/sync_runner.dart';
+import 'package:ghbot/food_log/food_log_api.dart';
 import 'package:ghbot/food_log/entry.dart';
 import 'package:ghbot/food_log/meal.dart';
 import 'package:ghbot/foods/food.dart';
@@ -56,6 +57,7 @@ const _milkJson = {
   'density': 1.031,
   'barcode': null,
   'own': false,
+  'deleted': false,
   'revision': 0,
 };
 
@@ -946,7 +948,16 @@ void main() {
       'density': null,
       'barcode': '6251003451205',
       'own': true,
+      'deleted': false,
     };
+
+    Future<Food> changeMaamoul(Food food) => database.changeOwnFood(
+      food,
+      nameAr: 'معمول بالجوز',
+      nameEn: null,
+      per100g: food.per100g,
+      barcode: food.barcode,
+    );
 
     /// Answers every own food call with [status] and [body].
     void answerOwnFoods(int status, Object? body) {
@@ -1048,30 +1059,28 @@ void main() {
       });
     }
 
-    for (final (status, body) in [
-      (201, null),
-      (422, refusal),
-      (409, refusal),
+    for (final (status, body, sent) in [
+      (201, null, 1),
+      (422, refusal, 0),
+      (409, refusal, 0),
     ]) {
       test('a $status for a revision changed since it was sent leaves the new '
-          'revision as it is, unsent and not refused', () async {
+          'revision as it is, unsent and not refused, and a 201 confirms '
+          'the revision sent', () async {
         final food = await addMaamoul();
         answerOwnFoods(status, body ?? maamoulJson(food.id));
         backend.holdSave = Completer();
         final sending = FoodsApi(session).send(database, food);
         await pumpEventQueue();
 
-        // #66 will change own foods; until then the test writes the change.
-        await database.customStatement(
-          "UPDATE foods SET name_ar = 'معمول بالجوز', revision = 2",
-        );
+        await changeMaamoul(food);
         backend.holdSave!.complete();
         await sending;
 
         final stored = await storedFood();
         expect(
           [stored.nameAr, stored.revision, stored.sentRevision, stored.refused],
-          ['معمول بالجوز', 2, 0, false],
+          ['معمول بالجوز', 2, sent, false],
         );
         expect(await database.unsentOwnFoods(), hasLength(1));
       });
@@ -1184,6 +1193,545 @@ void main() {
 
       expect(backend.entryRequests.single.method, 'DELETE');
       expect(await database.select(database.foodLogEntryTable).get(), isEmpty);
+    });
+
+    /// The own food calls and the diary and pull calls of the run, as
+    /// `METHOD /path`.
+    List<String> calls() => [
+      for (final request in backend.requests)
+        if (!['/dev/token', '/me'].contains(request.url.path))
+          '${request.method} ${request.url.path}',
+    ];
+
+    /// Deletes [food] on the server from "another phone".
+    Future<void> deleteElsewhere(Food food) =>
+        session.deleteWithoutAnswer('/me/foods/${food.id}');
+
+    test('a change is sent as a PUT at the new revision, and marked '
+        'sent', () async {
+      final food = await addMaamoul();
+      await runner.run();
+
+      await changeMaamoul(food);
+      await runner.run();
+
+      expect(backend.ownFoods[food.id], {
+        ...maamoulJson(food.id),
+        'revision': 2,
+        'name_ar': 'معمول بالجوز',
+      });
+      expect(await database.unsentOwnFoods(), isEmpty);
+    });
+
+    test('a run sends the food changes, then the entries, then the food '
+        'deletes, then pulls', () async {
+      final changing = await addMaamoul();
+      final deleting = await database.addOwnFood(
+        nameAr: null,
+        nameEn: 'Hummus',
+        per100g: Nutrients.zero,
+        barcode: null,
+      );
+      await runner.run();
+      backend.requests.clear();
+
+      await changeMaamoul(changing);
+      final entryId = await logRice();
+      await database.deleteOwnFood(deleting.id);
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/foods/${changing.id}',
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${deleting.id}',
+        'GET /me/food-log/changes',
+      ]);
+    });
+
+    test('an edit still queued for a food deleted while another food is '
+        'being sent is not sent: the delete wins', () async {
+      final foods = [
+        await addMaamoul(),
+        await database.addOwnFood(
+          nameAr: null,
+          nameEn: 'Hummus',
+          per100g: Nutrients.zero,
+          barcode: null,
+        ),
+      ]..sort((a, b) => a.id.compareTo(b.id));
+      final [first, second] = foods;
+      await runner.run();
+      for (final food in foods) {
+        await database.changeOwnFood(
+          food,
+          nameAr: null,
+          nameEn: 'Changed ${food.id}',
+          per100g: food.per100g,
+          barcode: null,
+        );
+      }
+      backend.requests.clear();
+      backend.holdSave = Completer();
+      final running = runner.run();
+      await pumpEventQueue();
+
+      await database.deleteOwnFood(second.id);
+      backend.holdSave!.complete();
+      await running;
+
+      expect(calls(), [
+        'PUT /me/foods/${first.id}',
+        'DELETE /me/foods/${second.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(
+        backend.ownFoods[second.id],
+        containsPair('name_en', second.nameEn),
+      );
+      expect(backend.ownFoods[second.id], containsPair('deleted', true));
+    });
+
+    test('logging from the copy addOwnFood returned, after sync confirmed '
+        'the food, keeps it confirmed: a later change and delete send only '
+        'the delete', () async {
+      final copy = await addMaamoul();
+      await runner.run();
+      final entryId = await logFood(copy);
+      final stored = await database.select(database.foodTable).getSingle();
+      await changeMaamoul(stored);
+      await database.deleteOwnFood(copy.id);
+      backend.requests.clear();
+
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${copy.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(
+        backend.ownFoods[copy.id],
+        containsPair('name_ar', 'معمول بالتمر'),
+      );
+      expect(backend.entries[entryId], containsPair('food_id', copy.id));
+      expect(await database.unsentEntries(), isEmpty);
+    });
+
+    test('a food changed and deleted while its first send is in flight is '
+        'confirmed at the revision sent: the same run sends its entry and '
+        'the delete, and the server keeps the first values', () async {
+      final food = await addMaamoul();
+      final entryId = await logFood(food);
+      backend.holdSave = Completer();
+      final running = runner.run();
+      await pumpEventQueue();
+
+      await changeMaamoul(food);
+      await database.deleteOwnFood(food.id);
+      backend.holdSave!.complete();
+      await running;
+
+      expect(calls(), [
+        'PUT /me/foods/${food.id}',
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${food.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(
+        backend.ownFoods[food.id],
+        containsPair('name_ar', 'معمول بالتمر'),
+      );
+      expect(await database.unsentEntries(), isEmpty);
+    });
+
+    test('a food changed while its first send is in flight and deleted '
+        'after the answer sends no change: the next run skips it', () async {
+      final food = await addMaamoul();
+      final entryId = await logFood(food);
+      backend.holdSave = Completer();
+      final running = runner.run();
+      await pumpEventQueue();
+      await changeMaamoul(food);
+      backend.holdSave!.complete();
+      await running;
+      await database.deleteOwnFood(food.id);
+      backend.requests.clear();
+
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${food.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(
+        backend.ownFoods[food.id],
+        containsPair('name_ar', 'معمول بالتمر'),
+      );
+    });
+
+    test('a change answered with the food deleted on the server stores the '
+        'delete even when the food changed again meanwhile, and a failed '
+        'pull leaves it deleted', () async {
+      final food = await addMaamoul();
+      await runner.run();
+      await deleteElsewhere(food);
+      await changeMaamoul(food);
+      backend.holdSave = Completer();
+      final running = runner.run();
+      await pumpEventQueue();
+      await changeMaamoul(food);
+      backend.intercept = (request) => request.url.path.endsWith('/changes')
+          ? http.Response('{}', 500)
+          : null;
+      backend.holdSave!.complete();
+      await running;
+
+      final stored = await database.select(database.foodTable).getSingle();
+      expect(stored.deleted, isTrue);
+      expect(await database.searchStoredFoods('معمول'), isEmpty);
+      expect(await database.unsentOwnFoods(), isEmpty);
+      expect(await database.unsentOwnFoodDeletes(), isEmpty);
+    });
+
+    test('a food made, logged and deleted offline, whose first send is '
+        'answered with the food deleted on the server, is not deleted '
+        'again', () async {
+      final food = await addMaamoul();
+      final entryId = await logFood(food);
+      backend.loseAnswers = true;
+      await runner.run();
+      backend.loseAnswers = false;
+      await deleteElsewhere(food);
+      await database.deleteOwnFood(food.id);
+      backend.requests.clear();
+
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/foods/${food.id}',
+        'PUT /me/food-log/entries/$entryId',
+        'GET /me/food-log/changes',
+      ]);
+      expect(await database.unsentOwnFoodDeletes(), isEmpty);
+    });
+
+    test('an entry waiting behind a refused change is sent by the pass that '
+        'follows the pull bringing the food\'s delete', () async {
+      final food = await addMaamoul();
+      await runner.run();
+      await changeMaamoul(food);
+      answerOwnFoods(422, refusal);
+      await runner.run();
+      final entryId = await logFood(food);
+      await runner.run();
+      expect(backend.entryRequests, isEmpty);
+      backend.intercept = null;
+      await deleteElsewhere(food);
+      backend.requests.clear();
+
+      await runner.run();
+
+      expect(calls(), [
+        'GET /me/food-log/changes',
+        'PUT /me/food-log/entries/$entryId',
+        'GET /me/food-log/changes',
+      ]);
+      expect(await database.unsentEntries(), isEmpty);
+    });
+
+    test('a delete is sent, confirmed, and not sent again; the row stays on '
+        'the phone', () async {
+      final food = await addMaamoul();
+      await runner.run();
+
+      await database.deleteOwnFood(food.id);
+      await runner.run();
+      await runner.run();
+
+      expect(
+        backend.requestsTo('DELETE', '/me/foods/${food.id}'),
+        hasLength(1),
+      );
+      expect(backend.ownFoods[food.id], containsPair('deleted', true));
+      expect(await database.unsentOwnFoodDeletes(), isEmpty);
+      final stored = await database.select(database.foodTable).getSingle();
+      expect([stored.deleted, stored.sentRevision], [true, stored.revision]);
+    });
+
+    for (final status in [404, 409]) {
+      test('a delete answered $status is confirmed and not sent '
+          'again', () async {
+        final food = await addMaamoul();
+        await runner.run();
+        await database.deleteOwnFood(food.id);
+        backend.intercept = (request) => request.method == 'DELETE'
+            ? http.Response(jsonEncode(refusal), status)
+            : null;
+
+        await runner.run();
+        await runner.run();
+
+        expect(
+          backend.ownFoodRequests.where((r) => r.method == 'DELETE'),
+          hasLength(1),
+        );
+        expect(await database.unsentOwnFoodDeletes(), isEmpty);
+      });
+    }
+
+    test('a delete the server applied but whose answer was lost is sent '
+        'again and confirmed by its 204', () async {
+      final food = await addMaamoul();
+      await runner.run();
+      await database.deleteOwnFood(food.id);
+      backend.loseAnswers = true;
+
+      await runner.run();
+
+      expect(await database.unsentOwnFoodDeletes(), hasLength(1));
+      expect(backend.ownFoods[food.id], containsPair('deleted', true));
+
+      backend.loseAnswers = false;
+      await runner.run();
+
+      expect(
+        backend.requestsTo('DELETE', '/me/foods/${food.id}'),
+        hasLength(2),
+      );
+      expect(await database.unsentOwnFoodDeletes(), isEmpty);
+    });
+
+    test('a delete that fails with a server error is tried again, and the '
+        'run stops before the pull', () async {
+      final food = await addMaamoul();
+      await runner.run();
+      await database.deleteOwnFood(food.id);
+      backend.requests.clear();
+      backend.intercept = (request) =>
+          request.method == 'DELETE' ? http.Response('{}', 500) : null;
+
+      await runner.run();
+
+      expect(calls(), ['DELETE /me/foods/${food.id}']);
+      expect(await database.unsentOwnFoodDeletes(), hasLength(1));
+    });
+
+    /// Makes maamoul, logs it and deletes it, all before any call.
+    Future<({Food food, String entryId})> makeLogAndDelete() async {
+      final food = await addMaamoul();
+      final entryId = await logFood(food);
+      await database.deleteOwnFood(food.id);
+      return (food: food, entryId: entryId);
+    }
+
+    test('a food made, logged and deleted offline arrives with its entry: '
+        'the food at its first revision, the entry, then the delete', () async {
+      final (:food, :entryId) = await makeLogAndDelete();
+
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/foods/${food.id}',
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${food.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(backend.ownFoods[food.id], {
+        ...maamoulJson(food.id),
+        'deleted': true,
+      });
+      expect(backend.entries[entryId], containsPair('food_id', food.id));
+      final stored = await database.select(database.foodTable).getSingle();
+      expect(stored.deleted, isTrue);
+      expect(stored.sentRevision, stored.revision);
+      expect(await database.unsentEntries(), isEmpty);
+    });
+
+    test('the same when the app restarts after the food and the entry were '
+        'sent and the delete failed: the next run only sends the delete, '
+        'then pulls', () async {
+      final storage = PhoneStorage();
+      await database.close();
+      database = storage.open(userIdFor('alice'));
+      runner = SyncRunner(
+        session: session,
+        userId: userIdFor('alice'),
+        database: database,
+      );
+      final (:food, :entryId) = await makeLogAndDelete();
+      backend.intercept = (request) =>
+          request.method == 'DELETE' ? http.Response('{}', 500) : null;
+      await runner.run();
+      expect(backend.ownFoods[food.id], containsPair('deleted', false));
+      await database.close();
+
+      database = storage.open(userIdFor('alice'));
+      addTearDown(database.close);
+      runner = SyncRunner(
+        session: session,
+        userId: userIdFor('alice'),
+        database: database,
+      );
+      backend.intercept = null;
+      backend.requests.clear();
+      await runner.run();
+
+      expect(calls(), [
+        'DELETE /me/foods/${food.id}',
+        'GET /me/food-log/changes',
+      ]);
+      expect(backend.ownFoods[food.id], containsPair('deleted', true));
+      expect(await database.unsentOwnFoodDeletes(), isEmpty);
+      expect(await database.unsentEntries(), isEmpty);
+      expect(backend.entries, contains(entryId));
+    });
+
+    for (final (phase, lost, next) in [
+      ('creating the food', 'PUT /me/foods/', {'food', 'entry', 'delete'}),
+      ('sending the entry', 'PUT /me/food-log/entries/', {'entry', 'delete'}),
+      ('deleting the food', 'DELETE /me/foods/', {'delete'}),
+      ('pulling', 'GET /me/food-log/changes', <String>{}),
+    ]) {
+      test('a food made, logged and deleted offline, with the answer lost '
+          'while $phase and the app restarted: the next run starts there and '
+          'drains the queues', () async {
+        final storage = PhoneStorage();
+        await database.close();
+        database = storage.open(userIdFor('alice'));
+        runner = SyncRunner(
+          session: session,
+          userId: userIdFor('alice'),
+          database: database,
+        );
+        final (:food, :entryId) = await makeLogAndDelete();
+        backend.intercept = (request) {
+          if ('${request.method} ${request.url.path}'.startsWith(lost)) {
+            backend.loseAnswers = true;
+          }
+          return null;
+        };
+        await runner.run();
+        await database.close();
+
+        database = storage.open(userIdFor('alice'));
+        addTearDown(database.close);
+        runner = SyncRunner(
+          session: session,
+          userId: userIdFor('alice'),
+          database: database,
+        );
+        backend.intercept = null;
+        backend.loseAnswers = false;
+        backend.requests.clear();
+        await runner.run();
+
+        expect(calls(), [
+          if (next.contains('food')) 'PUT /me/foods/${food.id}',
+          if (next.contains('entry')) 'PUT /me/food-log/entries/$entryId',
+          if (next.contains('delete')) 'DELETE /me/foods/${food.id}',
+          'GET /me/food-log/changes',
+        ]);
+        expect(backend.entries[entryId], containsPair('food_id', food.id));
+        expect(backend.ownFoods[food.id], containsPair('deleted', true));
+        expect(await database.unsentOwnFoods(), isEmpty);
+        expect(await database.unsentOwnFoodDeletes(), isEmpty);
+        expect(await database.unsentEntries(), isEmpty);
+      });
+    }
+
+    test("a food made, logged and deleted while a run is past its food step "
+        "gets no delete in that run: the next run creates it, sends its "
+        "entry, then deletes it", () async {
+      await logRice();
+      backend.holdSave = Completer();
+      final running = runner.run();
+      await pumpEventQueue();
+
+      final (:food, :entryId) = await makeLogAndDelete();
+      backend.holdSave!.complete();
+      await running;
+
+      expect(backend.ownFoodRequests, isEmpty);
+      backend.requests.clear();
+      await runner.run();
+
+      expect(calls(), [
+        'PUT /me/foods/${food.id}',
+        'PUT /me/food-log/entries/$entryId',
+        'DELETE /me/foods/${food.id}',
+        'GET /me/food-log/changes',
+      ]);
+    });
+
+    test('a food the server refuses and the trainee deletes is deleted on '
+        'the server with a 404, which confirms it', () async {
+      final food = await addMaamoul();
+      backend.intercept = (request) => request.method == 'PUT'
+          ? http.Response(jsonEncode(refusal), 422)
+          : null;
+      await runner.run();
+      await database.deleteOwnFood(food.id);
+
+      await runner.run();
+
+      expect(backend.ownFoodRequests.map((r) => r.method), ['PUT', 'DELETE']);
+      expect(await database.unsentOwnFoodDeletes(), isEmpty);
+    });
+
+    Future<void> pull() =>
+        FoodLogApi(session).pull(database, userIdFor('alice'));
+
+    test('a pull carrying a deleted food hides it from offline search, and '
+        'its old entry keeps its values', () async {
+      final food = await addMaamoul();
+      final entryId = await logFood(food);
+      await runner.run();
+      await deleteElsewhere(food);
+
+      await runner.run();
+
+      expect(await database.searchStoredFoods('معمول'), isEmpty);
+      expect(await database.findStoredFoodByBarcode('6251003451205'), isNull);
+      final logged = (await database.watchDiaryDay('2026-11-23').first).single;
+      expect(
+        [logged.entry.id, logged.entry.per100g.calories, logged.food.deleted],
+        [entryId, 4420, true],
+      );
+    });
+
+    for (final refused in [false, true]) {
+      test('a pulled delete wins over a ${refused ? 'refused' : 'waiting'} '
+          'change', () async {
+        final food = await addMaamoul();
+        await runner.run();
+        await changeMaamoul(food);
+        if (refused) {
+          await database.customStatement('UPDATE foods SET refused = 1');
+        }
+        await deleteElsewhere(food);
+
+        await pull();
+
+        final stored = await database.select(database.foodTable).getSingle();
+        expect([stored.deleted, stored.refused], [true, false]);
+        expect(await database.unsentOwnFoods(), isEmpty);
+        expect(await database.unsentOwnFoodDeletes(), isEmpty);
+      });
+    }
+
+    test('a change answered with the food deleted on the server leaves the '
+        'phone deleted', () async {
+      final food = await addMaamoul();
+      await runner.run();
+      await deleteElsewhere(food);
+      await changeMaamoul(food);
+
+      await runner.run();
+
+      final stored = await database.select(database.foodTable).getSingle();
+      expect([stored.deleted, stored.nameAr], [true, 'معمول بالتمر']);
+      expect(await database.unsentOwnFoods(), isEmpty);
     });
   });
 }

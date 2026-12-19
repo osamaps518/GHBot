@@ -41,6 +41,11 @@ class FoodTable extends Table {
   /// The server refused the row itself; it isn't sent again until changed.
   BoolColumn get refused => boolean().withDefault(const Constant(false))();
 
+  /// The trainee deleted this own food, or the server says so. The row stays
+  /// for the diary, which reads the name from it; it is never cleared
+  /// (decision 31).
+  BoolColumn get deleted => boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
