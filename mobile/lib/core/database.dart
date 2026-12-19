@@ -287,6 +287,20 @@ class AppDatabase extends _$AppDatabase {
     ];
   }
 
+  /// The phone's food with the barcode [code], or with its twin (see
+  /// [barcodeTwins]). When several have it, the trainee's own wins over a
+  /// catalog food, and of own foods the newest, which has the largest
+  /// UUIDv7 ID, as on the server (decision 40). Null when none has it.
+  Future<Food?> findStoredFoodByBarcode(String code) =>
+      (select(foodTable)
+            ..where((food) => food.barcode.isIn(barcodeTwins(code)))
+            ..orderBy([
+              (food) => OrderingTerm.desc(food.own),
+              (food) => OrderingTerm.desc(food.id),
+            ])
+            ..limit(1))
+          .getSingleOrNull();
+
   /// Logs [amount] of [food] into [meal] on [diaryDay]
   /// (`YYYY-MM-DD`), with totals calculated on the phone (decision 33), and
   /// keeps the food for offline search. Both or neither are saved.

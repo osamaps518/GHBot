@@ -333,6 +333,25 @@
   "@addOwnFood": {
     "description": "Opens the form for a food the trainee adds, which only they see."
   },
+  "scanBarcode": "مسح الرمز الشريطي",
+  "@scanBarcode": {
+    "description": "Tooltip of the search field's button that opens the barcode scanner."
+  },
+  "scanTitle": "مسح الرمز الشريطي",
+  "scanHint": "وجّه الكاميرا نحو الرمز الشريطي على العبوة",
+  "scanAutomatic": "يُقرأ الرمز تلقائيًا.",
+  "searchByName": "البحث بالاسم",
+  "scannedCode": "الرمز الممسوح",
+  "barcodeNotFoundTitle": "لم نجد هذا الرمز",
+  "barcodeNotFoundBody": "هذا المنتج ليس بين أطعمتنا بعد. أضفه طعامًا خاصًا بك بالقيم المكتوبة على العبوة، وسنجده في المسح التالي.",
+  "lookupFailedNote": "تعذّر الاتصال.",
+  "lookupFailedTitle": "تعذّر التحقق من هذا الرمز",
+  "lookupFailedBody": "هذا الرمز ليس بين الأطعمة المحفوظة على هاتفك، والبحث عنه في بقية الأطعمة يحتاج إلى الإنترنت. أضفه طعامًا خاصًا بك الآن، أو امسحه مرة أخرى حين يعود الاتصال.",
+  "lookupFailedHint": "دون اتصال، يشمل البحث أطعمتك الخاصة وما سجّلته من قبل.",
+  "cameraDeniedTitle": "نحتاج إلى الكاميرا للمسح",
+  "cameraDeniedBody": "للسماح بها، افتح إعدادات الهاتف، ثم التطبيقات، ثم GHBot، ثم الأذونات، ثم الكاميرا. ويمكنك أيضًا إضافة الطعام بنفسك أو البحث عنه بالاسم.",
+  "cameraFailedTitle": "تعذّر تشغيل الكاميرا",
+  "cameraFailedBody": "يحتاج المسح إلى كاميرا تعمل. يمكنك إضافة الطعام بنفسك أو البحث عنه بالاسم.",
   "mealName": "{meal, select, breakfast{الفطور} lunch{الغداء} dinner{العشاء} other{}}",
   "@mealName": {
     "placeholders": {

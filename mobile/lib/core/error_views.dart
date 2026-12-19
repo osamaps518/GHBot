@@ -64,3 +64,34 @@ class ErrorScreen extends StatelessWidget {
     );
   }
 }
+
+/// A card with the offline icon and [text], saying what needs a connection
+/// (decision 20).
+class OfflineNote extends StatelessWidget {
+  const OfflineNote({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          spacing: 10,
+          children: [
+            Icon(Icons.wifi_off, color: muted),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodyMedium!
+                    .copyWith(color: muted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

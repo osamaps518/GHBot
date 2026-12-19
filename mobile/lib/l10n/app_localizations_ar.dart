@@ -396,6 +396,59 @@ class AppLocalizationsAr extends AppLocalizations {
   String get addOwnFood => 'أضف طعامك';
 
   @override
+  String get scanBarcode => 'مسح الرمز الشريطي';
+
+  @override
+  String get scanTitle => 'مسح الرمز الشريطي';
+
+  @override
+  String get scanHint => 'وجّه الكاميرا نحو الرمز الشريطي على العبوة';
+
+  @override
+  String get scanAutomatic => 'يُقرأ الرمز تلقائيًا.';
+
+  @override
+  String get searchByName => 'البحث بالاسم';
+
+  @override
+  String get scannedCode => 'الرمز الممسوح';
+
+  @override
+  String get barcodeNotFoundTitle => 'لم نجد هذا الرمز';
+
+  @override
+  String get barcodeNotFoundBody =>
+      'هذا المنتج ليس بين أطعمتنا بعد. أضفه طعامًا خاصًا بك بالقيم المكتوبة على العبوة، وسنجده في المسح التالي.';
+
+  @override
+  String get lookupFailedNote => 'تعذّر الاتصال.';
+
+  @override
+  String get lookupFailedTitle => 'تعذّر التحقق من هذا الرمز';
+
+  @override
+  String get lookupFailedBody =>
+      'هذا الرمز ليس بين الأطعمة المحفوظة على هاتفك، والبحث عنه في بقية الأطعمة يحتاج إلى الإنترنت. أضفه طعامًا خاصًا بك الآن، أو امسحه مرة أخرى حين يعود الاتصال.';
+
+  @override
+  String get lookupFailedHint =>
+      'دون اتصال، يشمل البحث أطعمتك الخاصة وما سجّلته من قبل.';
+
+  @override
+  String get cameraDeniedTitle => 'نحتاج إلى الكاميرا للمسح';
+
+  @override
+  String get cameraDeniedBody =>
+      'للسماح بها، افتح إعدادات الهاتف، ثم التطبيقات، ثم GHBot، ثم الأذونات، ثم الكاميرا. ويمكنك أيضًا إضافة الطعام بنفسك أو البحث عنه بالاسم.';
+
+  @override
+  String get cameraFailedTitle => 'تعذّر تشغيل الكاميرا';
+
+  @override
+  String get cameraFailedBody =>
+      'يحتاج المسح إلى كاميرا تعمل. يمكنك إضافة الطعام بنفسك أو البحث عنه بالاسم.';
+
+  @override
   String mealName(String meal) {
     String _temp0 = intl.Intl.selectLogic(meal, {
       'breakfast': 'الفطور',

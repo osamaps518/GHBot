@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 
 import '../core/api_failure.dart';
 import '../core/database.dart';
+import '../core/error_views.dart';
 import '../food_log/entry.dart';
 import '../l10n/app_localizations.dart';
+import 'barcode_scan_screen.dart';
 import 'food.dart';
 import 'foods_api.dart';
 import 'own_food_form_screen.dart';
@@ -26,7 +28,8 @@ typedef _Results = ({
 /// filters the foods kept on the phone. The last results
 /// stay until the next ones arrive. Below the results, or in place of them,
 /// "Add your food" opens the form for an own food; once saved, it is the
-/// food chosen, at 100 g.
+/// food chosen, at 100 g. The scan button at the end of the field opens the
+/// barcode scanner; the food it finds is chosen like a tapped result.
 class FoodSearchScreen extends StatefulWidget {
   const FoodSearchScreen({
     super.key,
@@ -34,11 +37,15 @@ class FoodSearchScreen extends StatefulWidget {
     required this.database,
     required this.foodsApi,
     required this.onChosen,
+    this.camera = scannerCamera,
   });
 
   final String title;
   final AppDatabase database;
   final FoodsApi foodsApi;
+
+  /// The camera the scanner reads with.
+  final BarcodeCamera camera;
 
   /// Called with the chosen food and the amount to start with, by
   /// [startAmount] (decision 39).
@@ -150,6 +157,21 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     }
   }
 
+  /// Opens the scanner and chooses the food it closes with, if any.
+  Future<void> _scan() async {
+    final food = await Navigator.push<Food>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BarcodeScanScreen(
+          database: widget.database,
+          foodsApi: widget.foodsApi,
+          camera: widget.camera,
+        ),
+      ),
+    );
+    if (food != null && mounted) await _choose(food);
+  }
+
   /// Opens the form, starting with the text typed now as the name, and
   /// chooses the food it saved.
   Future<void> _addOwnFood() async {
@@ -175,11 +197,18 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
-          if (results != null && results.offline) const _OfflineNote(),
+          if (results != null && results.offline)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 12),
+              child: OfflineNote(
+                text: AppLocalizations.of(context)!.searchOffline,
+              ),
+            ),
           _SearchField(
             controller: _text,
             onChanged: _onChanged,
             onClear: _clear,
+            onScan: _scan,
           ),
           const SizedBox(height: 12),
           if (!typed)
@@ -211,11 +240,13 @@ class _SearchField extends StatelessWidget {
     required this.controller,
     required this.onChanged,
     required this.onClear,
+    required this.onScan,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
+  final VoidCallback onScan;
 
   /// The server takes queries of up to 100 characters.
   @override
@@ -230,44 +261,21 @@ class _SearchField extends StatelessWidget {
       decoration: InputDecoration(
         hintText: l10n.searchHint,
         prefixIcon: const Icon(Icons.search),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : IconButton(
+        suffixIcon: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (controller.text.isNotEmpty)
+              IconButton(
                 tooltip: l10n.clearSearch,
                 icon: const Icon(Icons.close),
                 onPressed: onClear,
               ),
-      ),
-    );
-  }
-}
-
-/// Says the results come from the phone, and that other foods need a
-/// connection (decision 20).
-class _OfflineNote extends StatelessWidget {
-  const _OfflineNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(bottom: 12),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(
-            spacing: 10,
-            children: [
-              Icon(Icons.wifi_off, color: muted),
-              Expanded(
-                child: Text(
-                  AppLocalizations.of(context)!.searchOffline,
-                  style: Theme.of(context).textTheme.bodyMedium!
-                      .copyWith(color: muted),
-                ),
-              ),
-            ],
-          ),
+            IconButton(
+              tooltip: l10n.scanBarcode,
+              icon: const Icon(Icons.barcode_reader),
+              onPressed: onScan,
+            ),
+          ],
         ),
       ),
     );

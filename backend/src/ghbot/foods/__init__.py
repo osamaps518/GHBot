@@ -17,6 +17,8 @@ For wiring the app (main.py):
     router:
         GET /foods?q=: up to 20 catalog and own foods whose Arabic or English
             name matches q, own foods first.
+        GET /foods/barcode/{code}: one catalog or own food matching the code
+            or its 12/13-digit twin, newest own food first, or 404 if none matches.
         PUT /me/foods/{id}: save the caller's own food if its revision is
             newer, else return the stored one; 409 if the id is a catalog food
             or another trainee's.

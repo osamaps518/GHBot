@@ -650,6 +650,102 @@ abstract class AppLocalizations {
   /// **'أضف طعامك'**
   String get addOwnFood;
 
+  /// Tooltip of the search field's button that opens the barcode scanner.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح الرمز الشريطي'**
+  String get scanBarcode;
+
+  /// No description provided for @scanTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح الرمز الشريطي'**
+  String get scanTitle;
+
+  /// No description provided for @scanHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'وجّه الكاميرا نحو الرمز الشريطي على العبوة'**
+  String get scanHint;
+
+  /// No description provided for @scanAutomatic.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُقرأ الرمز تلقائيًا.'**
+  String get scanAutomatic;
+
+  /// No description provided for @searchByName.
+  ///
+  /// In ar, this message translates to:
+  /// **'البحث بالاسم'**
+  String get searchByName;
+
+  /// No description provided for @scannedCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'الرمز الممسوح'**
+  String get scannedCode;
+
+  /// No description provided for @barcodeNotFoundTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم نجد هذا الرمز'**
+  String get barcodeNotFoundTitle;
+
+  /// No description provided for @barcodeNotFoundBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا المنتج ليس بين أطعمتنا بعد. أضفه طعامًا خاصًا بك بالقيم المكتوبة على العبوة، وسنجده في المسح التالي.'**
+  String get barcodeNotFoundBody;
+
+  /// No description provided for @lookupFailedNote.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الاتصال.'**
+  String get lookupFailedNote;
+
+  /// No description provided for @lookupFailedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر التحقق من هذا الرمز'**
+  String get lookupFailedTitle;
+
+  /// No description provided for @lookupFailedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الرمز ليس بين الأطعمة المحفوظة على هاتفك، والبحث عنه في بقية الأطعمة يحتاج إلى الإنترنت. أضفه طعامًا خاصًا بك الآن، أو امسحه مرة أخرى حين يعود الاتصال.'**
+  String get lookupFailedBody;
+
+  /// No description provided for @lookupFailedHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'دون اتصال، يشمل البحث أطعمتك الخاصة وما سجّلته من قبل.'**
+  String get lookupFailedHint;
+
+  /// No description provided for @cameraDeniedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'نحتاج إلى الكاميرا للمسح'**
+  String get cameraDeniedTitle;
+
+  /// No description provided for @cameraDeniedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'للسماح بها، افتح إعدادات الهاتف، ثم التطبيقات، ثم GHBot، ثم الأذونات، ثم الكاميرا. ويمكنك أيضًا إضافة الطعام بنفسك أو البحث عنه بالاسم.'**
+  String get cameraDeniedBody;
+
+  /// No description provided for @cameraFailedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تشغيل الكاميرا'**
+  String get cameraFailedTitle;
+
+  /// No description provided for @cameraFailedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'يحتاج المسح إلى كاميرا تعمل. يمكنك إضافة الطعام بنفسك أو البحث عنه بالاسم.'**
+  String get cameraFailedBody;
+
   /// No description provided for @mealName.
   ///
   /// In ar, this message translates to:

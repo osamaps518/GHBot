@@ -17,6 +17,11 @@ class FoodsApi {
     Food.fromJson,
   );
 
+  /// The food the server finds for the barcode [code] (8 to 14 digits), or
+  /// null when it has none (decision 40).
+  Future<Food?> findByBarcode(String code) =>
+      _session.get('/foods/barcode/$code', Food.fromJson, absentOn404: true);
+
   /// Sends the own food [food] as it is now, and stores the server's
   /// answer in [database], by the rules entries follow (decision 31).
   /// Throws an `ApiFailure` when the call should be tried again: any
