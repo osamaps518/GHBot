@@ -14,11 +14,8 @@ import 'targets/targets_api.dart';
 
 enum AppStage { loading, signIn, onboarding, diary, failed }
 
-/// Gates the app: sign-in, onboarding, the one-time age warning, then the
-/// diary (decision 35). Screens read the diary from [database].
-///
-/// The profile and targets are read from the user's database on the phone and
-/// refreshed from the server (decisions 24 and 25).
+/// Coordinates sign-in, onboarding and shared profile and target state
+/// (ADR-0009). See docs/design/mobile-session.md#cold-start.
 class AppFlow extends ChangeNotifier {
   AppFlow(
     this._session,
@@ -33,8 +30,6 @@ class AppFlow extends ChangeNotifier {
   final AppDatabase Function(String userId) _openDatabase;
   AppDatabase? _database;
 
-  /// Sends the diary from [database], for the user it belongs to, from
-  /// when it opens until the app closes (decision 31).
   SyncRunner? _syncRunner;
 
   /// The signed-in user's database, open from the diary stage on.
@@ -53,11 +48,8 @@ class AppFlow extends ChangeNotifier {
   Exception? failure;
   bool ageWarningSeen = false;
 
-  /// Each refresh and save takes a number when it starts. The profile and
-  /// the targets each keep the number of the result they show, and only a
-  /// newer result replaces them. A custom save or reset answers only targets,
-  /// so an earlier profile save that answers after it still shows its
-  /// profile.
+  /// Track profile and target freshness independently because a custom
+  /// save returns only targets.
   int _startedVersion = 0;
   int _profileVersion = 0;
   int _targetsVersion = 0;
@@ -83,12 +75,9 @@ class AppFlow extends ChangeNotifier {
     await load();
   }
 
-  /// Opens the user's database and shows what it holds, then refreshes it in
-  /// the background (decision 25). A failed background refresh keeps the
-  /// stored data and shows nothing. With nothing stored, it waits for the
-  /// server instead. A name stored before IDs or account creation times were
-  /// gets both from the server first; without a connection, that fails and
-  /// the error screen shows, with Retry.
+  /// Opens the user database and starts sync. Shows cached data before
+  /// refreshing. Missing identity fields or an empty cache require a
+  /// connection. Only foreground load failures open the retry screen.
   Future<void> load() async {
     stage = AppStage.loading;
     notifyListeners();
@@ -126,7 +115,7 @@ class AppFlow extends ChangeNotifier {
 
   /// Gets the profile and targets from the server and stores them. When the
   /// server has no profile, the stored one is cleared and onboarding opens
-  /// (decision 24).
+  /// (ADR-0013).
   Future<void> _refresh(AppDatabase database) async {
     final version = ++_startedVersion;
     final results = await Future.wait([
@@ -195,7 +184,7 @@ class AppFlow extends ChangeNotifier {
   }
 
   /// Saves custom targets on the server, then stores and shows the targets
-  /// it sends back (decision 37). Offline, it throws and stores nothing.
+  /// it sends back. Offline, it throws and stores nothing.
   Future<void> saveCustomTargets(TargetValues values) =>
       _storeTargets(() => _targetsApi.putCustom(values));
 

@@ -66,7 +66,7 @@ class ErrorScreen extends StatelessWidget {
 }
 
 /// A card with the offline icon and [text], saying what needs a connection
-/// (decision 20).
+/// (ADR-0010).
 class OfflineNote extends StatelessWidget {
   const OfflineNote({super.key, required this.text});
 

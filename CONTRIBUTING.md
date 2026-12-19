@@ -4,7 +4,7 @@ How we work on GHbot. We don't have fixed schedules, so whoever has time picks s
 
 ## Setup
 
-Coming once there's code to run.
+See the [backend](backend/README.md) and [mobile](mobile/README.md) setup and checks.
 
 ## Finding work
 
@@ -47,6 +47,8 @@ Name branches `<type>/<issue-number>-<short-description>`:
 
 ## Pull requests
 
+Use a title like `feat(targets): calculate daily targets`. It becomes the commit on `main`.
+
 1. Keep PRs small: one issue per PR. A PR that's quick to review gets merged quickly.
 2. In the description, write **`Closes #12`** (with your issue number). Merging the PR then closes the issue automatically.
 3. Explain *what* changed and *why*. Add screenshots for anything visible in the app.
@@ -55,6 +57,21 @@ Name branches `<type>/<issue-number>-<short-description>`:
 
 When reviewing, ask about anything you don't understand. That's part of the review, not a waste of the author's time.
 
-## Decisions
+## Architecture and design
 
-Big technical choices (a library, an architecture change, a new service) go in [`docs/decisions.md`](docs/decisions.md) with the reasoning, in the same PR that introduces them.
+Would reversing the choice require a data migration, coordinated client
+and server changes or a comparable cost? If so and there was a real
+alternative, add one record in [docs/adr](docs/adr/) in the same PR.
+Follow [ADR-0011](docs/adr/ADR-0011-entry-snapshots.md). Assign the next sequential
+number. Give the status, evidence, trade-off and how to
+check the result. Supersede accepted choices with a linked record. Fix
+typos and broken links in place.
+
+When behavior crosses files, update the [design](docs/design/README.md)
+in the same PR. Follow [diary editing](docs/design/diary.md#edit-move-or-delete)
+for the sequence, failures and tests. Keep product rules in
+[product requirements](docs/product.md) and setup in the relevant README.
+
+Document a declaration's inputs, result, effects, units and exceptions
+where they matter. Use `(ADR-NNNN)` for rationale or point to a design
+section such as `docs/design/sync.md#conflicts` for a multi-file flow.

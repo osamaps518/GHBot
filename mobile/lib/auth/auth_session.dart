@@ -4,16 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api_client.dart';
 import '../core/api_failure.dart';
 
-/// Owns dev sign-in and the token for authorized calls.
-///
-/// Dev sign-in: the name is the token subject, and the name is stored, not
-/// the token (decision 17). A token is fetched on the first call that needs
-/// one, and again on a 401.
-///
-/// The user's ID and when their account was created, from `GET /me`, are
-/// stored with the name. The ID names the user's database file (decision
-/// 25); the diary goes back no further than the day the account was created
-/// (decision 34).
+/// Persists the development name, ID and account creation time. Keeps
+/// tokens in memory and retries authorized calls once after a 401.
+/// See docs/design/mobile-session.md#development-identity.
 class AuthSession {
   AuthSession(this._client);
 

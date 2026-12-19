@@ -49,7 +49,7 @@ class ProfileDraft {
 
 /// Checks a draft using the server's saved-profile rules as of a UTC date.
 ///
-/// Same ranges as the backend (profiles/router.py) and age 18 to 100 with the
+/// Same ranges as the backend (profiles/schemas.py) and age 18 to 100 with the
 /// birthday on the last day of the birth month (profiles/application.py). The
 /// backend stays the authority; this only gives quicker, clearer errors.
 Set<ProfileField> validateProfileDraft(ProfileDraft draft, DateTime today) {
@@ -87,7 +87,7 @@ bool _inRange(double? value, double min, double max) =>
 double? parseTypedNumber(String text) =>
     double.tryParse(westernNumberText(text));
 
-/// Shows a saved number with Western digits (decision 16), without a
+/// Shows a saved number with Western digits, without a
 /// trailing ".0".
 String formatSavedNumber(double? value) {
   if (value == null) return '';

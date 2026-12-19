@@ -4,7 +4,7 @@ import 'entry.dart';
 import 'meal.dart';
 
 /// The trainee's diary entries. They are saved here first and the diary
-/// reads only from here (decision 32). Grams and all values are whole
+/// reads only from here (ADR-0021). Grams and all values are whole
 /// tenths, except the unit fields.
 ///
 /// The diary reads one day at a time, so `diary_day` has an index.
@@ -19,7 +19,7 @@ class FoodLogEntryTable extends Table {
   TextColumn get meal => textEnum<Meal>()();
   TextColumn get mealName => text().nullable()();
 
-  /// `YYYY-MM-DD` text (decision 34).
+  /// `YYYY-MM-DD` text (ADR-0022).
   TextColumn get diaryDay => text()();
   IntColumn get grams => integer()();
 

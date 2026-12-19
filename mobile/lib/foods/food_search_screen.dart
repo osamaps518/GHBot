@@ -22,16 +22,9 @@ typedef _Results = ({
   bool failed,
 });
 
-/// Finds a food to log. Before typing, it shows the recently logged foods.
-/// Online, it searches the server about 300 ms after typing stops, and adds
-/// the own foods the server doesn't have yet; without a connection, it
-/// filters the foods kept on the phone. The last results
-/// stay until the next ones arrive. Below the results, or in place of them,
-/// "Add your food" opens the form for an own food; once saved, it is the
-/// food chosen, at 100 g. The scan button at the end of the field opens the
-/// barcode scanner; the food it finds is chosen like a tapped result. An own
-/// food's row has an edit icon that opens its change form; the search runs
-/// again after any own food is saved, changed or deleted.
+/// Shows recent foods, searches by name and opens scanning and own-food
+/// forms. Selection calls [onChosen] with the initial amount.
+/// See docs/design/foods.md#search.
 class FoodSearchScreen extends StatefulWidget {
   const FoodSearchScreen({
     super.key,
@@ -50,7 +43,7 @@ class FoodSearchScreen extends StatefulWidget {
   final BarcodeCamera camera;
 
   /// Called with the chosen food and the amount to start with, by
-  /// [startAmount] (decision 39).
+  /// [startAmount].
   final void Function(Food food, EntryAmount start) onChosen;
 
   @override
@@ -162,14 +155,8 @@ class _FoodSearchScreenState extends State<FoodSearchScreen> {
     );
   }
 
-  /// The server's [found] foods, after the matching [stored] own foods with a
-  /// change the server hasn't confirmed, refused or not: the server doesn't
-  /// have that change, or the food at all. The phone's copy replaces the
-  /// server's, and own foods stay first. A found own food the phone [known]
-  /// has at a newer revision is dropped, matching the query or not: the
-  /// phone's copy shows only if it matches, as a stored one. A food the
-  /// phone has deleted is dropped from both: the server may not have the
-  /// delete yet, and a delete may land between the reads (decision 31).
+  /// Puts matching pending edits first and hides stale or deleted results,
+  /// including deletions that arrived between local reads.
   List<Food> _withWaitingOwnFoods(
     List<Food> found,
     List<Food> stored,

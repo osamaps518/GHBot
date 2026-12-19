@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// The app's look: option D4, charcoal and tangerine (decision 16).
-/// Screens read colors and text styles from the theme, never hardcode them.
 final ThemeData lightTheme = _theme(
   ColorScheme.fromSeed(
     seedColor: _tangerine,
@@ -132,36 +130,8 @@ ButtonStyle heroLinkStyle(TargetsColors colors) => TextButton.styleFrom(
 ButtonStyle deleteButtonStyle(ThemeData theme) =>
     TextButton.styleFrom(foregroundColor: theme.colorScheme.error);
 
-/// Builds a theme from [colors] and the [targets] colors.
-///
-/// - Text fields and dropdowns share one look. `DropdownMenu` doesn't read the
-///   app-wide `inputDecorationTheme`, so it gets this too.
-/// - Field errors get two lines: height and weight sit side by side.
-/// - A button's `textStyle` replaces the default one instead of merging with
-///   it, so button text starts from the text theme to keep the Rubik font.
-/// - `displayLarge` is the daily calories number on the targets screen.
-/// - Text buttons (Add food, Targets, Cancel) take the text color, not the
-///   orange, in dark mode too.
-/// - List tiles (foods, diary entries and the move sheet's days) line up
-///   with their cards' padding. The chosen one (the entry's day in
-///   the move sheet) sits on the track color, in the text color.
-/// - Segmented buttons are the gender and goal pickers: a pill-shaped track,
-///   the chosen option filled.
-/// - Progress indicators are the macro bars on the targets screen. Each bar's
-///   color is its macro's.
-/// - "How we calculated this" sits in a card, so expansion tiles have no
-///   divider lines.
-/// - App bars sit on the page color and stay flat when content scrolls
-///   under them, with the title in `titleLarge` at 20 px.
-/// - Choice chips are the meal picker: outlined pills, the chosen one filled
-///   with a check mark. `ChoiceChip` takes its chosen colors from the
-///   `secondary` chip settings.
-/// - Bottom sheets (naming an extra meal) sit on the card color, with a
-///   drag handle. Dialogs (deleting an entry) sit on the card color too,
-///   with the title at 20 px like app bars and the body muted. So does the
-///   date picker.
-/// - The snackbar is the "no connection" message. Its colors already come
-///   from the inverse roles in the color scheme.
+/// Applies [colors] and [targets] to shared components. Dropdown menus
+/// need their own decoration and button styles must preserve Rubik.
 ThemeData _theme(ColorScheme colors, TargetsColors targets) {
   final base = ThemeData(colorScheme: colors, fontFamily: 'Rubik');
 

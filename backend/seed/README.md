@@ -25,9 +25,11 @@ Unit weights must also be nonnegative finite numbers. Empty cells
 mean no value or, for lists and maps, an empty collection.
 
 Run `uv run python -m ghbot.foods.seed` from `backend/` after a CSV change.
-The command refuses invalid rows with their file and line number, writes all
-files in one transaction, updates changed catalog rows, and leaves removed
-rows in the table. CSV changes should be reviewed in a pull request.
+The [loader](../src/ghbot/foods/seed.py) validates all files before writing.
+Row errors include file and line. Each source group commits separately, so
+a database failure can leave earlier groups committed. Rerunning updates
+only changed rows and leaves removed rows in the table. Review changes in
+a pull request and check [food data licenses](../../docs/food-data-licenses.md).
 
 ## usda.csv
 

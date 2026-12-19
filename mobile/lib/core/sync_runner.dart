@@ -9,12 +9,9 @@ import '../foods/foods_api.dart';
 import 'api_failure.dart';
 import 'database.dart';
 
-/// Sends one user's unsent own foods and diary entries from their database
-/// to the server, each with its own call, then brings down what changed
-/// there (decision 31).
+/// Synchronizes one user's database until closed or the identity changes.
+/// See docs/design/sync.md for ordering and recovery (ADR-0020).
 class SyncRunner {
-  /// Callers pass `session:` and `database:`; private named parameters keep
-  /// the fields private.
   SyncRunner({
     required this._session,
     required this.userId,
@@ -30,15 +27,11 @@ class SyncRunner {
   final FoodsApi _foodsApi;
   final FoodLogApi _foodLogApi;
 
-  /// The run in progress, if any.
   Future<void>? _running;
 
   /// Set when a run is asked for during one: one more run follows it.
   var _again = false;
 
-  /// After a failed run, the next one starts on this timer. The wait starts
-  /// at 30 s and doubles up to 5 min, and starts over after a run that
-  /// succeeds.
   Timer? _retry;
   var _retryAfter = _firstRetry;
   static const _firstRetry = Duration(seconds: 30);
@@ -52,11 +45,8 @@ class SyncRunner {
   Timer? _afterChange;
   AppLifecycleListener? _lifecycle;
 
-  /// Runs now, then whenever the app returns to the foreground, and 2 s
-  /// after the last local change to the diary, its own writes included, or
-  /// after an own food is saved on the phone, until [close]. Storing foods
-  /// the server sent doesn't count (decision 31). There is no background job:
-  /// the app runs it only while open.
+  /// Runs immediately, on resume and two seconds after the last diary write
+  /// or local own-food save. Call once and pair with [close].
   void start() {
     _localChanges = _database
         .tableUpdates(TableUpdateQuery.onTable(_database.foodLogEntryTable))
@@ -66,16 +56,13 @@ class SyncRunner {
     run();
   }
 
-  /// Runs 2 s after the last call, so a burst of changes makes one run.
   void _runSoon() {
     _afterChange?.cancel();
     _afterChange = Timer(const Duration(seconds: 2), run);
   }
 
-  /// Sends the unsent own foods, entries and own food deletes, then pulls,
-  /// one run at a time.
-  /// Asked for during a run, it makes one more run after that one, however
-  /// often it was asked. The future completes when no run is left.
+  /// Coalesces concurrent requests into one follow-up pass. Completes when
+  /// idle, including when an API failure has scheduled a later retry.
   Future<void> run() {
     if (_closed) return Future.value();
     if (_running case final running?) {
@@ -108,19 +95,6 @@ class SyncRunner {
     }
   }
 
-  /// Sends, each in turn: the unsent own foods, which are new foods and
-  /// changes, each read again just before it goes, so a food deleted while
-  /// an earlier call was in flight sends no change; then the unsent entries;
-  /// then the deletes of own foods; then pulls (decision 31). Foods go
-  /// first, so a new own food's entries go in the same run; the entries of
-  /// an own food still unsent or refused wait ([AppDatabase.entriesToSend]).
-  /// Deletes go after the entries, so the server still has the food when
-  /// they arrive. A failed call stops the run, and the retry timer starts:
-  /// after a failed send, the pull waits for the next run. An entry that
-  /// waited for its food and can go after the deletes and the pull, such as
-  /// one behind a food change the server has since deleted, makes one more
-  /// run follow at once, since no write on the phone will. Another user's sign-in stops the run too:
-  /// this user's rows are never sent or pulled with it.
   Future<void> _runOnce() async {
     _retry?.cancel();
     try {

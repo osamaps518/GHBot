@@ -25,7 +25,8 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import 'fake_backend.dart';
 
-/// Rice, 150 g, at lunch on 2026-11-23: decision 30's first worked example,
+/// Rice, 150 g, at lunch on 2026-11-23: first example in
+/// docs/design/diary.md#worked-examples,
 /// as the server stores it.
 Map<String, Object?> _rice150Json(String id) => {
   'id': id,

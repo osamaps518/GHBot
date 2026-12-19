@@ -36,17 +36,23 @@ To start over as a new user, clear the app's data or uninstall it, then sign in 
 
   > **Warning:** this exposes the dev server, including `/dev/token`, to everyone on the network. Only do it on a network you trust.
 
-Debug builds allow plain HTTP for this. Release builds don't.
+Debug and profile builds allow HTTP. Release requires [HTTPS and a host](../docs/design/mobile-session.md#backup-and-transport).
 
 ## Text and layout
 
 - No user-facing text in Dart code. Add each string to `lib/l10n/app_ar.arb` and `lib/l10n/app_en.arb`, then use it through `AppLocalizations.of(context)!`. `flutter pub get` or `flutter run` regenerates the Dart files next to them.
-- The app uses the first supported language (English or Arabic) in the phone's ordered preferences. If none matches or the list is empty, it uses English.
+- Arabic is the gen-l10n template. Runtime locale order is separate. The app uses the first supported language (English or Arabic) in the phone's ordered preferences. English comes first in `supportedLocales` so empty or unsupported lists fall back to English. This replaced the Arabic fallback on 2026-10-24 (#7).
 - Arabic is right to left. Use start/end (`EdgeInsetsDirectional`, `AlignmentDirectional`), never left/right.
 
 ## Theme
 
-The app's look (option D4, see `docs/decisions.md`) lives in `lib/core/theme.dart`, in light and dark.
+[The theme](lib/core/theme.dart) follows the phone’s light or dark mode.
+The team chose charcoal and tangerine (D4) after a [first round](https://claude.ai/artifact/UGWE7vaMuokCjzQ5SWtoVk)
+and [four palettes](https://claude.ai/artifact/TwvW9yF1VGMXTpqwUvvhNZ)
+(#40, 2026-10-31). Dark orange and error colors follow the #51 mockups
+(#59, 2026-11-24). Bundle Rubik for Arabic, English and Western digits
+offline. Use static weights 400, 500 and 600 cut from the variable font
+so Flutter weight selection works without runtime downloads.
 
 - Take colors from `Theme.of(context).colorScheme`, and the targets card and macro colors from `TargetsColors.of(context)`.
 - Take text styles from `Theme.of(context).textTheme`.

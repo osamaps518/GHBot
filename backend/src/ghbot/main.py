@@ -30,7 +30,7 @@ def create_app() -> FastAPI:
 
         The engine connects lazily, so the app starts even if Postgres is down.
         Sessions keep their fields after commit (`expire_on_commit=False`;
-        decision 8).
+        ADR-0006).
         """
         engine = create_async_engine(
             settings.database_url.get_secret_value(), hide_parameters=True

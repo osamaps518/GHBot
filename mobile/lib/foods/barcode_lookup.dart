@@ -28,9 +28,9 @@ final class BarcodeLookupFailed extends BarcodeLookup {
 
 /// Looks for the food with barcode [code]: first among the foods on the
 /// phone, and only if none has it, on the server, so a food on the phone
-/// never costs a call, even online (decision 40). A food the server finds
+/// never costs a call, even online. A food the server finds
 /// that the phone has deleted counts as not found: the server may not have
-/// the delete yet (decision 31).
+/// the delete yet (ADR-0020).
 Future<BarcodeLookup> lookUpBarcode(
   String code, {
   required AppDatabase database,
