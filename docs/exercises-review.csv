@@ -1,0 +1,134 @@
+id,name_en,name_ar,primary_muscle_group_en,primary_muscle_group_ar,required_equipment
+barbell_bench_press,Barbell Bench Press,ضغط الصدر بالبار على مقعد مستو,Chest,الصدر,Barbell + Flat bench + Rack
+incline_barbell_bench_press,Incline Barbell Bench Press,ضغط الصدر بالبار على مقعد مائل للأعلى,Chest,الصدر,Barbell + Incline bench + Rack
+decline_barbell_bench_press,Decline Barbell Bench Press,ضغط الصدر بالبار على مقعد مائل للأسفل,Chest,الصدر,Barbell + Decline bench + Rack
+dumbbell_bench_press,Dumbbell Bench Press,ضغط الصدر بالدمبل على مقعد مستو,Chest,الصدر,Dumbbells + Flat bench
+incline_dumbbell_bench_press,Incline Dumbbell Bench Press,ضغط الصدر بالدمبل على مقعد مائل للأعلى,Chest,الصدر,Dumbbells + Incline bench
+dumbbell_floor_press,Dumbbell Floor Press,ضغط الصدر بالدمبل على الأرض,Chest,الصدر,Dumbbells
+machine_chest_press,Machine Chest Press,ضغط الصدر على الجهاز,Chest,الصدر,Chest press machine
+dumbbell_fly,Dumbbell Fly,تفتيح الصدر بالدمبل على مقعد مستو,Chest,الصدر,Dumbbells + Flat bench
+incline_dumbbell_fly,Incline Dumbbell Fly,تفتيح الصدر بالدمبل على مقعد مائل للأعلى,Chest,الصدر,Dumbbells + Incline bench
+cable_crossover,Cable Crossover,تقاطع الذراعين بالكابل أمام الصدر,Chest,الصدر,Dual cable machine + Handles
+pec_deck_fly,Pec Deck Fly,تفتيح الصدر على الجهاز,Chest,الصدر,Pec deck machine
+push_up,Push-Up,تمرين الضغط,Chest,الصدر,None
+incline_push_up,Incline Push-Up,تمرين الضغط مع رفع اليدين على مقعد,Chest,الصدر,Flat bench
+decline_push_up,Decline Push-Up,تمرين الضغط مع رفع القدمين على مقعد,Chest,الصدر,Flat bench
+knee_push_up,Knee Push-Up,تمرين الضغط على الركبتين,Chest,الصدر,None
+chest_dip,Chest Dip,المتوازي للصدر,Chest,الصدر,Parallel bars
+pull_up,Pull-Up,العقلة بقبضة علوية,Back,الظهر,Pull-up bar
+chin_up,Chin-Up,العقلة بقبضة سفلية,Back,الظهر,Pull-up bar
+neutral_grip_pull_up,Neutral-Grip Pull-Up,العقلة بقبضة محايدة,Back,الظهر,Neutral-grip pull-up bar
+assisted_pull_up,Assisted Pull-Up,العقلة بمساعدة الجهاز,Back,الظهر,Assisted pull-up machine
+lat_pulldown,Lat Pulldown,السحب العلوي إلى الصدر,Back,الظهر,Lat pulldown machine + Lat bar
+close_grip_lat_pulldown,Close-Grip Lat Pulldown,السحب العلوي بقبضة ضيقة,Back,الظهر,Lat pulldown machine + V handle
+straight_arm_cable_pulldown,Straight-Arm Cable Pulldown,السحب بالكابل إلى الأسفل بذراعين ممدودتين,Back,الظهر,Cable machine + Straight bar
+bent_over_barbell_row,Bent-Over Barbell Row,التجديف بالبار مع إمالة الجذع,Back,الظهر,Barbell
+bent_over_dumbbell_row,Bent-Over Dumbbell Row,التجديف بالدمبل مع إمالة الجذع,Back,الظهر,Dumbbells
+one_arm_dumbbell_bench_row,One-Arm Dumbbell Bench Row,التجديف بالدمبل بذراع واحدة مع الاستناد إلى مقعد,Back,الظهر,Dumbbells + Flat bench
+chest_supported_dumbbell_row,Chest-Supported Dumbbell Row,التجديف بالدمبل مع إسناد الصدر إلى مقعد مائل,Back,الظهر,Dumbbells + Incline bench
+seated_cable_row,Seated Cable Row,التجديف بالكابل من الجلوس,Back,الظهر,Seated cable row machine + V handle
+seated_machine_row,Seated Machine Row,التجديف على الجهاز من الجلوس,Back,الظهر,Row machine
+t_bar_row,T-Bar Row,التجديف بالبار على شكل حرف T,Back,الظهر,T-bar row machine
+inverted_row,Inverted Row,التجديف المقلوب بوزن الجسم,Back,الظهر,Low fixed bar
+resistance_band_row,Resistance Band Row,التجديف بشريط المقاومة,Back,الظهر,Resistance band
+back_extension,Back Extension,مد الظهر على المقعد المائل,Back,الظهر,Back extension bench
+superman,Superman,رفع الذراعين والساقين من الانبطاح,Back,الظهر,None
+standing_barbell_overhead_press,Standing Barbell Overhead Press,ضغط الكتفين بالبار من الوقوف,Shoulders,الكتفان,Barbell + Rack
+standing_dumbbell_shoulder_press,Standing Dumbbell Shoulder Press,ضغط الكتفين بالدمبل من الوقوف,Shoulders,الكتفان,Dumbbells
+seated_dumbbell_shoulder_press,Seated Dumbbell Shoulder Press,ضغط الكتفين بالدمبل من الجلوس,Shoulders,الكتفان,Dumbbells + Bench
+arnold_press,Arnold Press,ضغط أرنولد بالدمبل من الجلوس,Shoulders,الكتفان,Dumbbells + Bench
+machine_shoulder_press,Machine Shoulder Press,ضغط الكتفين على الجهاز,Shoulders,الكتفان,Shoulder press machine
+dumbbell_lateral_raise,Dumbbell Lateral Raise,الرفع الجانبي بالدمبل,Shoulders,الكتفان,Dumbbells
+cable_lateral_raise,Cable Lateral Raise,الرفع الجانبي بالكابل,Shoulders,الكتفان,Cable machine + Handle
+machine_lateral_raise,Machine Lateral Raise,الرفع الجانبي على الجهاز,Shoulders,الكتفان,Lateral raise machine
+dumbbell_front_raise,Dumbbell Front Raise,الرفع الأمامي بالدمبل,Shoulders,الكتفان,Dumbbells
+bent_over_dumbbell_reverse_fly,Bent-Over Dumbbell Reverse Fly,التفتيح العكسي بالدمبل مع إمالة الجذع,Shoulders,الكتفان,Dumbbells
+reverse_pec_deck_fly,Reverse Pec Deck Fly,التفتيح العكسي على الجهاز,Shoulders,الكتفان,Reverse pec deck machine
+cable_face_pull,Cable Face Pull,السحب بالحبل نحو الوجه,Shoulders,الكتفان,Cable machine + Rope
+pike_push_up,Pike Push-Up,تمرين الضغط مع رفع الوركين,Shoulders,الكتفان,None
+barbell_shrug,Barbell Shrug,هز الكتفين بالبار,Traps,العضلة شبه المنحرفة,Barbell
+dumbbell_shrug,Dumbbell Shrug,هز الكتفين بالدمبل,Traps,العضلة شبه المنحرفة,Dumbbells
+barbell_curl,Barbell Curl,ثني المرفقين بالبار المستقيم,Biceps,العضلة ذات الرأسين,Barbell
+ez_bar_curl,EZ-Bar Curl,ثني المرفقين بالبار المتعرج,Biceps,العضلة ذات الرأسين,EZ bar
+dumbbell_curl,Dumbbell Curl,ثني المرفقين بالدمبل,Biceps,العضلة ذات الرأسين,Dumbbells
+alternating_dumbbell_curl,Alternating Dumbbell Curl,ثني المرفقين بالدمبل بالتناوب,Biceps,العضلة ذات الرأسين,Dumbbells
+hammer_curl,Hammer Curl,ثني المرفقين بالدمبل بقبضة المطرقة,Biceps,العضلة ذات الرأسين,Dumbbells
+incline_dumbbell_curl,Incline Dumbbell Curl,ثني المرفقين بالدمبل على مقعد مائل,Biceps,العضلة ذات الرأسين,Dumbbells + Incline bench
+concentration_curl,Concentration Curl,ثني المرفق بالدمبل مع إسناد الذراع إلى الفخذ,Biceps,العضلة ذات الرأسين,Dumbbells + Bench
+ez_bar_preacher_curl,EZ-Bar Preacher Curl,ثني المرفقين بالبار المتعرج على مقعد الواعظ,Biceps,العضلة ذات الرأسين,EZ bar + Preacher bench
+machine_preacher_curl,Machine Preacher Curl,ثني المرفقين على جهاز الواعظ,Biceps,العضلة ذات الرأسين,Preacher curl machine
+cable_curl,Cable Curl,ثني المرفقين بالكابل,Biceps,العضلة ذات الرأسين,Cable machine + Straight bar
+close_grip_bench_press,Close-Grip Bench Press,ضغط الصدر بالبار بقبضة ضيقة,Triceps,العضلة ثلاثية الرؤوس,Barbell + Flat bench + Rack
+diamond_push_up,Diamond Push-Up,تمرين الضغط بضم اليدين على شكل ماسة,Triceps,العضلة ثلاثية الرؤوس,None
+triceps_dip,Triceps Dip,المتوازي للعضلة ثلاثية الرؤوس,Triceps,العضلة ثلاثية الرؤوس,Parallel bars
+bench_dip,Bench Dip,تمرين الغطس على المقعد,Triceps,العضلة ثلاثية الرؤوس,Flat bench
+rope_triceps_pushdown,Rope Triceps Pushdown,مد المرفقين بالحبل إلى الأسفل,Triceps,العضلة ثلاثية الرؤوس,Cable machine + Rope
+straight_bar_triceps_pushdown,Straight-Bar Triceps Pushdown,مد المرفقين بالكابل إلى الأسفل ببار مستقيم,Triceps,العضلة ثلاثية الرؤوس,Cable machine + Straight bar
+overhead_cable_triceps_extension,Overhead Cable Triceps Extension,مد المرفقين بالكابل فوق الرأس,Triceps,العضلة ثلاثية الرؤوس,Cable machine + Rope
+overhead_dumbbell_triceps_extension,Overhead Dumbbell Triceps Extension,مد المرفقين بالدمبل فوق الرأس,Triceps,العضلة ثلاثية الرؤوس,Dumbbells
+lying_ez_bar_triceps_extension,Lying EZ-Bar Triceps Extension,مد المرفقين بالبار المتعرج من الاستلقاء,Triceps,العضلة ثلاثية الرؤوس,EZ bar + Flat bench
+dumbbell_triceps_kickback,Dumbbell Triceps Kickback,مد المرفقين بالدمبل إلى الخلف,Triceps,العضلة ثلاثية الرؤوس,Dumbbells
+reverse_barbell_curl,Reverse Barbell Curl,ثني المرفقين بالبار بقبضة عكسية,Forearms,الساعدان,Barbell
+dumbbell_wrist_curl,Dumbbell Wrist Curl,ثني الرسغ بالدمبل,Forearms,الساعدان,Dumbbells
+dumbbell_wrist_extension,Dumbbell Wrist Extension,مد الرسغ بالدمبل,Forearms,الساعدان,Dumbbells
+farmers_walk_with_dumbbells,Farmer's Walk with Dumbbells,مشي المزارع بالدمبل,Forearms,الساعدان,Dumbbells
+bodyweight_squat,Bodyweight Squat,القرفصاء بوزن الجسم,Quadriceps,العضلة رباعية الرؤوس,None
+barbell_back_squat,Barbell Back Squat,القرفصاء بالبار على أعلى الظهر,Quadriceps,العضلة رباعية الرؤوس,Barbell + Rack
+barbell_front_squat,Barbell Front Squat,القرفصاء بالبار أمام الكتفين,Quadriceps,العضلة رباعية الرؤوس,Barbell + Rack
+dumbbell_goblet_squat,Dumbbell Goblet Squat,قرفصاء الكأس بالدمبل,Quadriceps,العضلة رباعية الرؤوس,Dumbbells
+dumbbell_squat,Dumbbell Squat,القرفصاء مع حمل الدمبل على الجانبين,Quadriceps,العضلة رباعية الرؤوس,Dumbbells
+smith_machine_squat,Smith Machine Squat,القرفصاء على جهاز سميث,Quadriceps,العضلة رباعية الرؤوس,Smith machine
+hack_squat,Hack Squat,قرفصاء الهاك على الجهاز,Quadriceps,العضلة رباعية الرؤوس,Hack squat machine
+leg_press,Leg Press,ضغط الساقين على الجهاز,Quadriceps,العضلة رباعية الرؤوس,Leg press machine
+leg_extension,Leg Extension,مد الركبتين على الجهاز,Quadriceps,العضلة رباعية الرؤوس,Leg extension machine
+forward_lunge,Forward Lunge,الاندفاع الأمامي بوزن الجسم,Quadriceps,العضلة رباعية الرؤوس,None
+reverse_lunge,Reverse Lunge,الاندفاع الخلفي بوزن الجسم,Quadriceps,العضلة رباعية الرؤوس,None
+dumbbell_walking_lunge,Dumbbell Walking Lunge,الاندفاع مع المشي بالدمبل,Quadriceps,العضلة رباعية الرؤوس,Dumbbells
+dumbbell_reverse_lunge,Dumbbell Reverse Lunge,الاندفاع الخلفي بالدمبل,Quadriceps,العضلة رباعية الرؤوس,Dumbbells
+bodyweight_split_squat,Bodyweight Split Squat,القرفصاء بوضعية الاندفاع الثابت بوزن الجسم,Quadriceps,العضلة رباعية الرؤوس,None
+bulgarian_split_squat,Bulgarian Split Squat,القرفصاء البلغارية بوزن الجسم,Quadriceps,العضلة رباعية الرؤوس,Flat bench
+dumbbell_bulgarian_split_squat,Dumbbell Bulgarian Split Squat,القرفصاء البلغارية بالدمبل,Quadriceps,العضلة رباعية الرؤوس,Dumbbells + Flat bench
+dumbbell_step_up,Dumbbell Step-Up,الصعود على منصة بالدمبل,Quadriceps,العضلة رباعية الرؤوس,Dumbbells + Step platform
+wall_sit,Wall Sit,الجلوس الثابت إلى الحائط,Quadriceps,العضلة رباعية الرؤوس,Wall
+barbell_romanian_deadlift,Barbell Romanian Deadlift,الرفعة الميتة الرومانية بالبار,Hamstrings,عضلات الفخذ الخلفية,Barbell
+dumbbell_romanian_deadlift,Dumbbell Romanian Deadlift,الرفعة الميتة الرومانية بالدمبل,Hamstrings,عضلات الفخذ الخلفية,Dumbbells
+single_leg_dumbbell_romanian_deadlift,Single-Leg Dumbbell Romanian Deadlift,الرفعة الميتة الرومانية بالدمبل على ساق واحدة,Hamstrings,عضلات الفخذ الخلفية,Dumbbells
+seated_leg_curl,Seated Leg Curl,ثني الركبتين على الجهاز من الجلوس,Hamstrings,عضلات الفخذ الخلفية,Seated leg curl machine
+lying_leg_curl,Lying Leg Curl,ثني الركبتين على الجهاز من الانبطاح,Hamstrings,عضلات الفخذ الخلفية,Lying leg curl machine
+standing_leg_curl,Standing Leg Curl,ثني الركبة على الجهاز من الوقوف,Hamstrings,عضلات الفخذ الخلفية,Standing leg curl machine
+stability_ball_leg_curl,Stability Ball Leg Curl,ثني الركبتين باستخدام كرة التوازن,Hamstrings,عضلات الفخذ الخلفية,Stability ball
+barbell_good_morning,Barbell Good Morning,إمالة الجذع إلى الأمام والبار على الكتفين,Hamstrings,عضلات الفخذ الخلفية,Barbell + Rack
+conventional_barbell_deadlift,Conventional Barbell Deadlift,الرفعة الميتة التقليدية بالبار,Glutes,عضلات الأرداف,Barbell
+sumo_deadlift,Sumo Deadlift,الرفعة الميتة بالبار بأسلوب السومو,Glutes,عضلات الأرداف,Barbell
+trap_bar_deadlift,Trap Bar Deadlift,الرفعة الميتة بالبار السداسي,Glutes,عضلات الأرداف,Trap bar
+barbell_hip_thrust,Barbell Hip Thrust,دفع الوركين بالبار مع إسناد الظهر إلى مقعد,Glutes,عضلات الأرداف,Barbell + Flat bench
+dumbbell_hip_thrust,Dumbbell Hip Thrust,دفع الوركين بالدمبل مع إسناد الظهر إلى مقعد,Glutes,عضلات الأرداف,Dumbbells + Flat bench
+glute_bridge,Glute Bridge,جسر الأرداف بوزن الجسم,Glutes,عضلات الأرداف,None
+single_leg_glute_bridge,Single-Leg Glute Bridge,جسر الأرداف بساق واحدة,Glutes,عضلات الأرداف,None
+cable_glute_kickback,Cable Glute Kickback,دفع الساق إلى الخلف بالكابل,Glutes,عضلات الأرداف,Cable machine + Ankle strap
+machine_hip_abduction,Machine Hip Abduction,إبعاد الفخذين على الجهاز,Glutes,عضلات الأرداف,Hip abduction machine
+side_lying_hip_abduction,Side-Lying Hip Abduction,رفع الساق من الاستلقاء الجانبي,Glutes,عضلات الأرداف,None
+kettlebell_swing,Kettlebell Swing,أرجحة الثقل الكروي,Glutes,عضلات الأرداف,Kettlebell
+machine_hip_adduction,Machine Hip Adduction,ضم الفخذين على الجهاز,Adductors,عضلات الفخذ المقربة,Hip adduction machine
+side_lying_hip_adduction,Side-Lying Hip Adduction,رفع الساق السفلى من الاستلقاء الجانبي,Adductors,عضلات الفخذ المقربة,None
+standing_calf_raise,Standing Calf Raise,رفع الكعبين من الوقوف بوزن الجسم,Calves,عضلات الربلة,None
+standing_dumbbell_calf_raise,Standing Dumbbell Calf Raise,رفع الكعبين بالدمبل من الوقوف,Calves,عضلات الربلة,Dumbbells
+standing_machine_calf_raise,Standing Machine Calf Raise,رفع الكعبين على الجهاز من الوقوف,Calves,عضلات الربلة,Standing calf raise machine
+seated_machine_calf_raise,Seated Machine Calf Raise,رفع الكعبين على الجهاز من الجلوس,Calves,عضلات الربلة,Seated calf raise machine
+leg_press_calf_raise,Leg Press Calf Raise,رفع الكعبين على جهاز ضغط الساقين,Calves,عضلات الربلة,Leg press machine
+forearm_plank,Forearm Plank,الثبات على الساعدين,Core,عضلات الجذع,None
+side_plank,Side Plank,الثبات الجانبي على الساعد,Core,عضلات الجذع,None
+crunch,Crunch,ثني الجذع الجزئي من الاستلقاء,Core,عضلات الجذع,None
+reverse_crunch,Reverse Crunch,ثني الجذع العكسي برفع الحوض,Core,عضلات الجذع,None
+bicycle_crunch,Bicycle Crunch,تمرين الدراجة للبطن,Core,عضلات الجذع,None
+sit_up,Sit-Up,الجلوس من الاستلقاء,Core,عضلات الجذع,None
+lying_leg_raise,Lying Leg Raise,رفع الساقين من الاستلقاء,Core,عضلات الجذع,None
+hanging_knee_raise,Hanging Knee Raise,رفع الركبتين من التعلق,Core,عضلات الجذع,Pull-up bar
+hanging_leg_raise,Hanging Leg Raise,رفع الساقين من التعلق,Core,عضلات الجذع,Pull-up bar
+kneeling_cable_crunch,Kneeling Cable Crunch,ثني الجذع بالكابل من الركوع,Core,عضلات الجذع,Cable machine + Rope
+dead_bug,Dead Bug,مد الذراع والساق المتعاكستين من الاستلقاء على الظهر,Core,عضلات الجذع,None
+bird_dog,Bird Dog,مد الذراع والساق المتعاكستين من الارتكاز على اليدين والركبتين,Core,عضلات الجذع,None
+mountain_climber,Mountain Climber,تمرين متسلق الجبال,Core,عضلات الجذع,None
+ab_wheel_rollout,Ab Wheel Rollout,التمدد بعجلة البطن,Core,عضلات الجذع,Ab wheel
+russian_twist,Russian Twist,الالتفاف الروسي بوزن الجسم,Core,عضلات الجذع,None
+pallof_press,Pallof Press,ضغط بالوف بالكابل,Core,عضلات الجذع,Cable machine + Handle
